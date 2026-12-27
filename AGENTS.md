@@ -5,8 +5,8 @@ Maintain `ste-humanizer`, one unified Agent Skill combining controlled technical
 
 ## Canonical Source Rule
 - `.agents/skills/ste-humanizer/` is the single canonical source of truth.
-- `.claude/skills/ste-humanizer/` and `.cursor/skills/ste-humanizer/` are generated copies produced by `scripts/sync-platforms.py` (or `scripts/sync-platforms.sh`).
-- Never edit generated copies directly. Always edit `.agents/skills/ste-humanizer/`, run sync, then run `scripts/validate.sh`.
+- `.claude/skills/ste-humanizer/` and `.cursor/skills/ste-humanizer/` are generated copies produced by `python3 scripts/sync-platforms.py`.
+- Never edit generated copies directly. Always edit `.agents/skills/ste-humanizer/`, run `python3 scripts/sync-platforms.py`, then run `bash scripts/validate.sh`.
 
 ## Engineering & Communication Rules
 - Write in clear, direct, active sentences (ASD-STE100 principles).
