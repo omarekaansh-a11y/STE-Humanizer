@@ -1,0 +1,856 @@
+#!/usr/bin/env python3
+"""Deterministic prose analyzer for STE Humanizer outputs (Python 3 stdlib only).
+
+Computes measurable metrics comparing an output text against an optional input
+text:
+  - word count (total and prose-only excluding fenced code blocks)
+  - sentence count, average/max sentence words
+  - % procedure sentences <= 20 words, % descriptive sentences <= 25 words
+  - contraction count (outside code blocks and direct quotes)
+  - em-dash and en-dash counts (outside code blocks and direct quotes)
+  - passive-voice heuristic count (outside code blocks and direct quotes)
+  - paragraph count and max sentences per paragraph
+  - exact verbatim quote preservation (input quotes -> output quotes)
+  - fenced code block verbatim preservation
+  - numeric token preservation (numbers, units, percentages, currencies, ranges, dates)
+  - AI-tell lexicon counts (HUM-P12 overused words, staged openers,
+    "not just X, but Y", chatbot residue)
+  - similarity / over-editing proxies (token Jaccard, SequenceMatcher ratio,
+    word-level normalized Levenshtein ratio, edit ratio)
+  - Question: prefix counts (for Strict STE scoping checks)
+
+Run built-in unit assertions with:
+  python3 tests/check_outputs.py --self-test
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+# Exact 14 overused AI words cataloged in HUM-P12 (blader/humanizer v5.0.2).
+OVERUSED_AI_WORDS = (
+    "additionally",
+    "crucial",
+    "delve",
+    "enduring",
+    "intricate",
+    "landscape",
+    "meaningful",
+    "pivotal",
+    "quietly",
+    "robust",
+    "showcase",
+    "tapestry",
+    "testament",
+    "underscore",
+)
+
+# Common morphological variants tracked separately so exact list remains auditable.
+OVERUSED_AI_VARIANTS = (
+    "delves",
+    "delved",
+    "delving",
+    "landscapes",
+    "showcases",
+    "showcased",
+    "showcasing",
+    "tapestries",
+    "testaments",
+    "underscores",
+    "underscored",
+    "underscoring",
+)
+
+STAGED_OPENERS = (
+    "let's dive in",
+    "lets dive in",
+    "here's the thing",
+    "here's what you need to know",
+    "i'm thrilled to announce",
+    "we're thrilled to unveil",
+    "honestly?",
+    "the part nobody tells you",
+    "the part worth sharing",
+    "at its core",
+    "what really matters",
+    "the deeper issue",
+    "the currency of",
+    "let that sink in",
+    "that's the real win",
+    "that is the real win",
+    "i'm not saying",
+    "don't get me wrong",
+    "some might say",
+    "this matters because",
+    "a tempting approach would be",
+)
+
+CHATBOT_RESIDUE = (
+    "great question",
+    "you're absolutely right",
+    "i hope this helps",
+    "want me to go deeper",
+    "let me know if you'd like",
+    "let me know if you have any questions",
+    "here's a summary",
+    "here is a summary",
+    "here's a quick summary",
+    "please don't hesitate to reach out",
+    "feel free to ask",
+    "certainly!",
+    "sure thing!",
+    "of course!",
+)
+
+NOT_JUST_PATTERNS = (
+    re.compile(r"\bnot\s+just\b[^.!?\n]{1,80}\bbut\b", re.IGNORECASE),
+    re.compile(r"\bnot\s+only\b[^.!?\n]{1,80}\bbut\b", re.IGNORECASE),
+    re.compile(r"\bnot\s+merely\b[^.!?\n]{1,80}\bbut\b", re.IGNORECASE),
+    re.compile(r"\bless\s+about\b[^.!?\n]{1,60}\bmore\s+about\b", re.IGNORECASE),
+    re.compile(r"\brather\s+than\s+simply\b", re.IGNORECASE),
+)
+
+FENCED_CODE_RE = re.compile(r"```[\s\S]*?```")
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+
+# Double-quoted spans (curly or straight) and standalone single-quoted spans.
+CURLY_DOUBLE_QUOTE_RE = re.compile(r"\u201c[^\u201d\n]{2,}\u201d")
+STRAIGHT_DOUBLE_QUOTE_RE = re.compile(r'"[^"\n]{2,}"')
+SINGLE_QUOTE_SPAN_RE = re.compile(
+    r"(?:(?<=^)|(?<=[\s(\[{:,;]))['\u2018]([^'\u2019\n]{3,}?)['\u2019](?=$|[\s)\]}.,;:!?])"
+)
+
+CONTRACTION_RE = re.compile(
+    r"\b(?:"
+    r"can['\u2019]t|won['\u2019]t|don['\u2019]t|doesn['\u2019]t|didn['\u2019]t|"
+    r"isn['\u2019]t|aren['\u2019]t|wasn['\u2019]t|weren['\u2019]t|"
+    r"hasn['\u2019]t|haven['\u2019]t|hadn['\u2019]t|"
+    r"couldn['\u2019]t|wouldn['\u2019]t|shouldn['\u2019]t|mustn['\u2019]t|mightn['\u2019]t|"
+    r"ain['\u2019]t|let['\u2019]s|"
+    r"i['\u2019]m|i['\u2019]ve|i['\u2019]ll|i['\u2019]d|"
+    r"you['\u2019]re|you['\u2019]ve|you['\u2019]ll|you['\u2019]d|"
+    r"we['\u2019]re|we['\u2019]ve|we['\u2019]ll|we['\u2019]d|"
+    r"they['\u2019]re|they['\u2019]ve|they['\u2019]ll|they['\u2019]d|"
+    r"it['\u2019]s|it['\u2019]ll|it['\u2019]d|"
+    r"that['\u2019]s|there['\u2019]s|here['\u2019]s|what['\u2019]s|who['\u2019]s|"
+    r"where['\u2019]s|when['\u2019]s|why['\u2019]s|how['\u2019]s|"
+    r"he['\u2019]s|he['\u2019]ll|he['\u2019]d|she['\u2019]s|she['\u2019]ll|she['\u2019]d|"
+    r"y['\u2019]all"
+    r")\b",
+    re.IGNORECASE,
+)
+
+IRREGULAR_PARTICIPLES = (
+    "born|broken|built|chosen|done|drawn|driven|eaten|fallen|found|frozen|"
+    "given|gone|grown|held|hidden|kept|known|left|lost|made|paid|put|read|"
+    "run|said|seen|sent|set|shown|shut|sold|spent|split|spoken|stolen|"
+    "taken|taught|told|thrown|understood|won|worn|written"
+)
+
+PASSIVE_RE = re.compile(
+    r"\b(?:am|is|are|was|were|be|been|being)\s+"
+    r"(?:(?:not|never|also|still|often|already|recently|previously|"
+    r"automatically|manually|silently|permanently|[a-z]+ly)\s+)?"
+    rf"(?:[a-z]{{3,}}(?:ed|en)|{IRREGULAR_PARTICIPLES})\b",
+    re.IGNORECASE,
+)
+
+NUMBERED_STEP_RE = re.compile(r"^\s*\d+[.)]\s+")
+IMPERATIVE_START_RE = re.compile(
+    r"^\s*(?:run|open|close|check|verify|confirm|create|delete|remove|update|"
+    r"restart|stop|start|install|copy|move|save|set|edit|replace|enable|"
+    r"disable|rotate|generate|apply|submit|send|wait|click|select|enter|"
+    r"inspect|review|backup|back\s+up|restore|roll\s+back|deploy|test|build|"
+    r"export|import|validate|configure|add|keep|do\s+not|never)\b",
+    re.IGNORECASE,
+)
+
+ABBREVIATIONS = (
+    "Mr.",
+    "Mrs.",
+    "Ms.",
+    "Dr.",
+    "Prof.",
+    "St.",
+    "vs.",
+    "e.g.",
+    "i.e.",
+    "etc.",
+    "pp.",
+    "p.",
+    "No.",
+    "Fig.",
+    "Sec.",
+    "vol.",
+    "approx.",
+    "U.S.",
+    "a.m.",
+    "p.m.",
+)
+
+# Months for date tokens
+MONTHS = (
+    r"(?:January|February|March|April|May|June|July|August|September|"
+    r"October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)"
+)
+
+NUMERIC_PATTERNS = (
+    # ISO dates: 2026-11-04
+    re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
+    # Month Day(, Year): April 30, 2026 / May 11 / Nov 4, 2026
+    re.compile(rf"\b{MONTHS}\.?\s+\d{{1,2}}(?:,\s*\d{{4}})?\b", re.IGNORECASE),
+    # 24h times with optional TZ: 14:00 UTC, 02:14 UTC, 09:00
+    re.compile(r"\b\d{1,2}:\d{2}(?:\s*(?:UTC|GMT|EST|EDT|PST|PDT|IST|CET))?\b"),
+    # Currency amounts: $49.00, $1,850, €12
+    re.compile(r"[$€£]\d[\d,]*(?:\.\d+)?(?:/[a-zA-Z]+)?"),
+    # Ranges with en-dash or hyphen: 7–2, 20–25 °C, 09:00–17:00
+    re.compile(r"\b\d+(?::\d{2})?[\u2013-]\d+(?::\d{2})?(?:\s*(?:°[CF]|%|ms|s|min|hr|h|GB|MB|KB))?\b"),
+    # Percentages: 99.95%, 0.8%
+    re.compile(r"\b\d[\d,]*(?:\.\d+)?%"),
+    # Numbers with units: 20 ms, 50 MB, 15 minutes, 30 days, 48 hours, 2 GB, 500 req/s
+    re.compile(
+        r"\b\d[\d,]*(?:\.\d+)?\s*"
+        r"(?:req/s|ms|sec|seconds|second|min|minutes|minute|hrs|hr|hours|hour|"
+        r"days|day|weeks|week|months|month|years|year|summers|summer|"
+        r"GB|MB|KB|TB|GiB|MiB|KiB|Hz|kHz|MHz|GHz|°C|°F|px|em|s|m|km|cm|mm|kg|g|lb)\b",
+        re.IGNORECASE,
+    ),
+    # Standalone integers / decimals (skipping lone digits inside already matched spans)
+    re.compile(r"\b\d[\d,]*(?:\.\d+)?\b"),
+)
+
+# Common English stopwords / number word mappings intentionally NOT fabricated;
+# keep numeric extraction exact and verifiable.
+WORD_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:['\u2019-][A-Za-z0-9]+)*")
+
+
+def strip_fenced_code(text: str) -> str:
+    """Remove fenced code blocks while preserving line breaks."""
+    return FENCED_CODE_RE.sub("", text)
+
+
+def extract_fenced_code(text: str) -> list[str]:
+    """Extract all fenced code blocks verbatim."""
+    return FENCED_CODE_RE.findall(text)
+
+
+def extract_quotes(text: str) -> list[str]:
+    """Extract direct quoted spans verbatim (outside fenced code blocks)."""
+    prose = strip_fenced_code(text)
+    quotes: list[str] = []
+    occupied: list[tuple[int, int]] = []
+
+    def _overlaps(start: int, end: int) -> bool:
+        return any(not (end <= s or start >= e) for s, e in occupied)
+
+    for pattern in (CURLY_DOUBLE_QUOTE_RE, STRAIGHT_DOUBLE_QUOTE_RE, SINGLE_QUOTE_SPAN_RE):
+        for match in pattern.finditer(prose):
+            s, e = match.span()
+            if not _overlaps(s, e):
+                occupied.append((s, e))
+                quotes.append(match.group(0))
+
+    # Keep quotes in source order.
+    indexed = sorted(zip(occupied, quotes), key=lambda pair: pair[0][0])
+    return [q for _, q in indexed]
+
+
+def mask_protected_spans(text: str) -> str:
+    """Remove fenced code, inline code, and direct quotes before prose-style counts."""
+    out = FENCED_CODE_RE.sub(" ", text)
+    out = INLINE_CODE_RE.sub(" ", out)
+    for pattern in (CURLY_DOUBLE_QUOTE_RE, STRAIGHT_DOUBLE_QUOTE_RE, SINGLE_QUOTE_SPAN_RE):
+        out = pattern.sub(" ", out)
+    return out
+
+
+def _protect_abbreviations(segment: str) -> str:
+    placeholder = segment
+    for abbr in ABBREVIATIONS:
+        safe = abbr.replace(".", "<DOT>")
+        placeholder = re.sub(re.escape(abbr), safe, placeholder)
+    # Protect decimal numbers like 99.9 or 1.0.0
+    placeholder = re.sub(r"(\d)\.(\d)", r"\1<DOT>\2", placeholder)
+    # Protect ellipses
+    placeholder = placeholder.replace("...", "<ELLIPSIS>")
+    return placeholder
+
+
+def _restore_abbreviations(segment: str) -> str:
+    return segment.replace("<DOT>", ".").replace("<ELLIPSIS>", "...")
+
+
+def split_sentences_from_line(line: str) -> list[str]:
+    """Split a single non-empty prose line/paragraph into sentences."""
+    cleaned = line.strip()
+    if not cleaned:
+        return []
+    # Strip markdown heading prefix or bullet marker for counting clarity.
+    cleaned = re.sub(r"^(?:#{1,6}\s+|[-*+]\s+|>\s*)", "", cleaned).strip()
+    if not cleaned:
+        return []
+    protected = _protect_abbreviations(cleaned)
+    raw_parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'\u201c\u2018`(])", protected)
+    sentences = []
+    for part in raw_parts:
+        restored = _restore_abbreviations(part).strip()
+        if restored:
+            sentences.append(restored)
+    return sentences
+
+
+def split_paragraphs(prose: str) -> list[str]:
+    """Split prose into paragraphs separated by blank lines (code stripped)."""
+    blocks = re.split(r"\n\s*\n", prose.strip())
+    return [b.strip() for b in blocks if b.strip()]
+
+
+def classify_sentences(prose: str) -> tuple[list[tuple[str, str]], list[int]]:
+    """Return ([(sentence, 'procedure'|'descriptive'), ...], paragraph_sentence_counts)."""
+    classified: list[tuple[str, str]] = []
+    paragraph_counts: list[int] = []
+
+    for para in split_paragraphs(prose):
+        # Skip pure markdown table separators or heading-only blocks when counting paragraphs
+        lines = [ln.strip() for ln in para.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        if all(re.match(r"^\|?[\s:-]+\|[\s|:-]*$", ln) for ln in lines):
+            continue
+
+        para_sentences: list[tuple[str, str]] = []
+        for ln in lines:
+            is_numbered_step = bool(NUMBERED_STEP_RE.match(ln))
+            ln_body = NUMBERED_STEP_RE.sub("", ln).strip() if is_numbered_step else ln
+            sents = split_sentences_from_line(ln_body)
+            for idx, sent in enumerate(sents):
+                if is_numbered_step or (idx == 0 and re.match(r"^[-*+]\s+", ln) and IMPERATIVE_START_RE.match(sent)):
+                    kind = "procedure"
+                elif re.match(r"^(?:WARNING|CAUTION|NOTE)\s*:", sent, re.IGNORECASE):
+                    kind = "descriptive"
+                else:
+                    kind = "descriptive"
+                para_sentences.append((sent, kind))
+
+        classified.extend(para_sentences)
+        # Do not count pure heading lines as multi-sentence paragraphs.
+        non_heading = [ln for ln in lines if not re.match(r"^#{1,6}\s+", ln)]
+        if non_heading:
+            paragraph_counts.append(len(para_sentences))
+
+    return classified, paragraph_counts
+
+
+def count_words(text: str) -> int:
+    """Count word tokens using standard whitespace/word boundary definition."""
+    return len(WORD_TOKEN_RE.findall(text))
+
+
+def count_sentence_words(sentence: str) -> int:
+    """Count words inside a sentence (excluding backtick delimiters only)."""
+    return len(WORD_TOKEN_RE.findall(sentence.replace("`", "")))
+
+
+def extract_numeric_tokens(text: str) -> list[str]:
+    """Extract normalized non-overlapping numeric tokens (dates, currencies, %, units, ranges, numbers)."""
+    prose = strip_fenced_code(text)
+    found: list[tuple[int, int, str]] = []
+
+    def _overlaps(start: int, end: int) -> bool:
+        return any(not (end <= s or start >= e) for s, e, _ in found)
+
+    for pattern in NUMERIC_PATTERNS:
+        for match in pattern.finditer(prose):
+            s, e = match.span()
+            if not _overlaps(s, e):
+                tok = re.sub(r"\s+", " ", match.group(0).strip())
+                found.append((s, e, tok))
+
+    found.sort(key=lambda item: item[0])
+    return [tok for _, _, tok in found]
+
+
+def _normalize_num_token(tok: str) -> str:
+    return re.sub(r"\s+", " ", tok.strip().lower()).replace(",", "")
+
+
+def numeric_preservation(input_text: str, output_text: str) -> dict[str, Any]:
+    """Compare numeric tokens from input against output (multiset exact match)."""
+    in_tokens = extract_numeric_tokens(input_text)
+    out_tokens = extract_numeric_tokens(output_text)
+    in_norm = Counter(_normalize_num_token(t) for t in in_tokens)
+    out_norm = Counter(_normalize_num_token(t) for t in out_tokens)
+
+    preserved: list[str] = []
+    missing: list[str] = []
+    temp_out = Counter(out_norm)
+    for tok in in_tokens:
+        key = _normalize_num_token(tok)
+        if temp_out[key] > 0:
+            preserved.append(tok)
+            temp_out[key] -= 1
+        else:
+            missing.append(tok)
+
+    temp_in = Counter(in_norm)
+    extra: list[str] = []
+    for tok in out_tokens:
+        key = _normalize_num_token(tok)
+        if temp_in[key] > 0:
+            temp_in[key] -= 1
+        else:
+            extra.append(tok)
+
+    rate = 1.0 if not in_tokens else round(len(preserved) / len(in_tokens), 4)
+    return {
+        "input_numbers": in_tokens,
+        "output_numbers": out_tokens,
+        "preserved_numbers": preserved,
+        "missing_numbers": missing,
+        "extra_numbers": extra,
+        "numeric_preservation_rate": rate,
+        "all_numbers_preserved": len(missing) == 0,
+    }
+
+
+def quote_preservation(input_text: str, output_text: str) -> dict[str, Any]:
+    """Verify exact verbatim substring preservation of every input direct quote."""
+    in_quotes = extract_quotes(input_text)
+    out_prose = strip_fenced_code(output_text)
+    preserved = [q for q in in_quotes if q in out_prose]
+    missing = [q for q in in_quotes if q not in out_prose]
+    rate = 1.0 if not in_quotes else round(len(preserved) / len(in_quotes), 4)
+    return {
+        "input_quotes": in_quotes,
+        "preserved_quotes": preserved,
+        "missing_quotes": missing,
+        "quote_preservation_rate": rate,
+        "all_quotes_preserved": len(missing) == 0,
+    }
+
+
+def code_block_preservation(input_text: str, output_text: str) -> dict[str, Any]:
+    """Verify every fenced code block in input appears verbatim in output."""
+    in_blocks = extract_fenced_code(input_text)
+    preserved = [b for b in in_blocks if b in output_text]
+    missing = [b for b in in_blocks if b not in output_text]
+    return {
+        "input_code_blocks": len(in_blocks),
+        "preserved_code_blocks": len(preserved),
+        "missing_code_blocks": len(missing),
+        "all_code_blocks_preserved": len(missing) == 0,
+    }
+
+
+def ai_tell_counts(text: str) -> dict[str, Any]:
+    """Count AI-writing tells outside fenced code blocks and direct quotations."""
+    prose = mask_protected_spans(text)
+    lower = prose.lower()
+
+    overused_hits: dict[str, int] = {}
+    for word in OVERUSED_AI_WORDS:
+        matches = re.findall(rf"\b{re.escape(word)}\b", lower)
+        if matches:
+            overused_hits[word] = len(matches)
+
+    variant_hits: dict[str, int] = {}
+    for word in OVERUSED_AI_VARIANTS:
+        matches = re.findall(rf"\b{re.escape(word)}\b", lower)
+        if matches:
+            variant_hits[word] = len(matches)
+
+    opener_hits: list[str] = []
+    for phrase in STAGED_OPENERS:
+        if phrase in lower:
+            opener_hits.append(phrase)
+
+    chatbot_hits: list[str] = []
+    for phrase in CHATBOT_RESIDUE:
+        if phrase in lower:
+            chatbot_hits.append(phrase)
+
+    not_just_hits: list[str] = []
+    for pat in NOT_JUST_PATTERNS:
+        for match in pat.finditer(prose):
+            not_just_hits.append(match.group(0).strip())
+
+    overused_total = sum(overused_hits.values())
+    variant_total = sum(variant_hits.values())
+    total = overused_total + variant_total + len(opener_hits) + len(chatbot_hits) + len(not_just_hits)
+
+    return {
+        "overused_words_count": overused_total,
+        "overused_words": overused_hits,
+        "overused_variants_count": variant_total,
+        "overused_variants": variant_hits,
+        "staged_openers_count": len(opener_hits),
+        "staged_openers": opener_hits,
+        "not_just_but_y_count": len(not_just_hits),
+        "not_just_but_y": not_just_hits,
+        "chatbot_residue_count": len(chatbot_hits),
+        "chatbot_residue": chatbot_hits,
+        "total_ai_tells": total,
+    }
+
+
+def word_levenshtein_ratio(tokens_a: list[str], tokens_b: list[str]) -> float:
+    """Compute normalized word-level Levenshtein distance in [0.0, 1.0]."""
+    n, m = len(tokens_a), len(tokens_b)
+    if n == 0 and m == 0:
+        return 0.0
+    if n == 0 or m == 0:
+        return 1.0
+    # Keep memory O(min(n, m)) and use exact DP.
+    if m > n:
+        tokens_a, tokens_b = tokens_b, tokens_a
+        n, m = m, n
+    prev = list(range(m + 1))
+    for i in range(1, n + 1):
+        curr = [i] + [0] * m
+        ai = tokens_a[i - 1]
+        for j in range(1, m + 1):
+            cost = 0 if ai == tokens_b[j - 1] else 1
+            curr[j] = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+        prev = curr
+    return round(prev[m] / max(n, m), 4)
+
+
+def similarity_metrics(input_text: str, output_text: str) -> dict[str, Any]:
+    """Compute similarity and over-editing proxy metrics on prose tokens."""
+    in_tokens = [t.lower() for t in WORD_TOKEN_RE.findall(strip_fenced_code(input_text))]
+    out_tokens = [t.lower() for t in WORD_TOKEN_RE.findall(strip_fenced_code(output_text))]
+
+    in_counter = Counter(in_tokens)
+    out_counter = Counter(out_tokens)
+    inter = sum((in_counter & out_counter).values())
+    union = sum((in_counter | out_counter).values())
+    jaccard = 1.0 if union == 0 else round(inter / union, 4)
+
+    seq_sim = round(difflib.SequenceMatcher(None, in_tokens, out_tokens).ratio(), 4)
+    lev_edit = word_levenshtein_ratio(in_tokens, out_tokens)
+    exact_match = input_text.strip() == output_text.strip()
+
+    return {
+        "exact_match": exact_match,
+        "token_jaccard_similarity": jaccard,
+        "sequence_similarity": seq_sim,
+        "edit_ratio": round(1.0 - seq_sim, 4),
+        "word_levenshtein_edit_ratio": lev_edit,
+    }
+
+
+def question_metrics(text: str) -> dict[str, Any]:
+    """Check Question: prefix usage outside fenced code blocks."""
+    prose = strip_fenced_code(text)
+    prefixed = 0
+    unprefixed_question_lines = 0
+    for ln in prose.splitlines():
+        stripped = ln.strip()
+        if not stripped:
+            continue
+        if re.match(r"^(?:[-*+]\s+)?Question:", stripped):
+            prefixed += 1
+        elif "?" in stripped and not stripped.startswith(("“", '"', "'")):
+            # Ignore rhetorical phrases inside quotes already masked? Keep simple line check.
+            unprefixed_question_lines += 1
+    return {
+        "question_prefix_count": prefixed,
+        "unprefixed_question_lines": unprefixed_question_lines,
+    }
+
+
+def analyze(output_text: str, input_text: str | None = None) -> dict[str, Any]:
+    """Compute complete deterministic telemetry dict for output (and optional input)."""
+    prose_raw = strip_fenced_code(output_text)
+    prose_masked = mask_protected_spans(output_text)
+    classified, para_counts = classify_sentences(prose_raw)
+
+    all_lengths = [count_sentence_words(s) for s, _ in classified]
+    proc_lengths = [count_sentence_words(s) for s, kind in classified if kind == "procedure"]
+    desc_lengths = [count_sentence_words(s) for s, kind in classified if kind == "descriptive"]
+
+    pct_proc = (
+        None
+        if not proc_lengths
+        else round(100.0 * sum(1 for n in proc_lengths if n <= 20) / len(proc_lengths), 2)
+    )
+    pct_desc = (
+        None
+        if not desc_lengths
+        else round(100.0 * sum(1 for n in desc_lengths if n <= 25) / len(desc_lengths), 2)
+    )
+
+    contractions = CONTRACTION_RE.findall(prose_masked)
+    em_dashes = prose_masked.count("\u2014") + len(re.findall(r"(?<!-)\-\-(?!-)", prose_masked))
+    en_dashes = prose_masked.count("\u2013")
+    passives = [m.group(0) for m in PASSIVE_RE.finditer(prose_masked)]
+
+    result: dict[str, Any] = {
+        "word_count": count_words(output_text),
+        "prose_word_count": count_words(prose_raw),
+        "code_block_count": len(extract_fenced_code(output_text)),
+        "sentence_count": len(all_lengths),
+        "avg_sentence_words": round(sum(all_lengths) / len(all_lengths), 2) if all_lengths else 0.0,
+        "max_sentence_words": max(all_lengths) if all_lengths else 0,
+        "procedure_sentence_count": len(proc_lengths),
+        "pct_procedure_sentences_le_20": pct_proc,
+        "descriptive_sentence_count": len(desc_lengths),
+        "pct_descriptive_sentences_le_25": pct_desc,
+        "contraction_count": len(contractions),
+        "contractions_found": contractions,
+        "em_dash_count": em_dashes,
+        "en_dash_count": en_dashes,
+        "passive_voice_count": len(passives),
+        "passive_matches": passives,
+        "paragraph_count": len(para_counts),
+        "paragraph_max_sentences": max(para_counts) if para_counts else 0,
+        "ai_tells": ai_tell_counts(output_text),
+        "questions": question_metrics(output_text),
+    }
+
+    if input_text is not None:
+        result["quote_preservation"] = quote_preservation(input_text, output_text)
+        result["numeric_preservation"] = numeric_preservation(input_text, output_text)
+        result["code_preservation"] = code_block_preservation(input_text, output_text)
+        result["similarity"] = similarity_metrics(input_text, output_text)
+
+    return result
+
+
+def format_report(data: dict[str, Any]) -> str:
+    """Render a compact human-readable report."""
+    lines = [
+        f"word_count: {data['word_count']} (prose: {data['prose_word_count']}, code_blocks: {data['code_block_count']})",
+        f"sentences: {data['sentence_count']} (avg: {data['avg_sentence_words']}w, max: {data['max_sentence_words']}w)",
+        f"procedure <=20w: {data['pct_procedure_sentences_le_20']}% (n={data['procedure_sentence_count']})",
+        f"descriptive <=25w: {data['pct_descriptive_sentences_le_25']}% (n={data['descriptive_sentence_count']})",
+        f"contractions: {data['contraction_count']} {data['contractions_found']}",
+        f"dashes: em={data['em_dash_count']}, en={data['en_dash_count']}",
+        f"passive_heuristic: {data['passive_voice_count']} {data['passive_matches']}",
+        f"paragraphs: {data['paragraph_count']} (max_sentences={data['paragraph_max_sentences']})",
+        (
+            "ai_tells: "
+            f"total={data['ai_tells']['total_ai_tells']} "
+            f"(overused={data['ai_tells']['overused_words_count']}, "
+            f"variants={data['ai_tells']['overused_variants_count']}, "
+            f"openers={data['ai_tells']['staged_openers_count']}, "
+            f"not_just={data['ai_tells']['not_just_but_y_count']}, "
+            f"chatbot={data['ai_tells']['chatbot_residue_count']})"
+        ),
+        (
+            f"questions: prefixed={data['questions']['question_prefix_count']}, "
+            f"unprefixed_lines={data['questions']['unprefixed_question_lines']}"
+        ),
+    ]
+    if "quote_preservation" in data:
+        qp = data["quote_preservation"]
+        lines.append(
+            f"quotes: {len(qp['preserved_quotes'])}/{len(qp['input_quotes'])} preserved "
+            f"(all={qp['all_quotes_preserved']}, missing={qp['missing_quotes']})"
+        )
+        np_ = data["numeric_preservation"]
+        lines.append(
+            f"numbers: {len(np_['preserved_numbers'])}/{len(np_['input_numbers'])} preserved "
+            f"(all={np_['all_numbers_preserved']}, missing={np_['missing_numbers']}, extra={np_['extra_numbers']})"
+        )
+        cp = data["code_preservation"]
+        lines.append(
+            f"code_blocks: {cp['preserved_code_blocks']}/{cp['input_code_blocks']} preserved "
+            f"(all={cp['all_code_blocks_preserved']})"
+        )
+        sim = data["similarity"]
+        lines.append(
+            f"similarity: exact={sim['exact_match']}, jaccard={sim['token_jaccard_similarity']}, "
+            f"seq={sim['sequence_similarity']}, edit_ratio={sim['edit_ratio']}, "
+            f"lev_edit={sim['word_levenshtein_edit_ratio']}"
+        )
+    return "\n".join(lines)
+
+
+def run_self_test() -> int:
+    """Run built-in unit assertions proving every metric behaves accurately."""
+    checks_passed = 0
+
+    def assert_eq(name: str, actual: Any, expected: Any) -> None:
+        nonlocal checks_passed
+        if actual != expected:
+            raise AssertionError(f"{name}: expected {expected!r}, got {actual!r}")
+        checks_passed += 1
+
+    def assert_true(name: str, condition: bool, detail: str = "") -> None:
+        nonlocal checks_passed
+        if not condition:
+            raise AssertionError(f"{name} failed: {detail}")
+        checks_passed += 1
+
+    # 1. Word / sentence / paragraph / procedure vs. descriptive caps
+    strict_sample = (
+        "1. Open the gateway config.\n"
+        "2. Replace the expired certificate with the new certificate.\n"
+        "3. Restart the gateway service.\n\n"
+        "The gateway accepts TLS connections after restart. It drops zero active sessions during reload."
+    )
+    r1 = analyze(strict_sample)
+    assert_eq("r1.procedure_count", r1["procedure_sentence_count"], 3)
+    assert_eq("r1.pct_proc_le_20", r1["pct_procedure_sentences_le_20"], 100.0)
+    assert_eq("r1.descriptive_count", r1["descriptive_sentence_count"], 2)
+    assert_eq("r1.pct_desc_le_25", r1["pct_descriptive_sentences_le_25"], 100.0)
+    assert_eq("r1.paragraph_count", r1["paragraph_count"], 2)
+    assert_eq("r1.paragraph_max_sentences", r1["paragraph_max_sentences"], 3)
+    assert_eq("r1.contractions", r1["contraction_count"], 0)
+    assert_eq("r1.passive", r1["passive_voice_count"], 0)
+
+    # 2. Over-long procedure step fails <=20w cap
+    long_step = (
+        "1. Open the primary configuration file inside the production cluster directory "
+        "and update every timeout value carefully before saving the file back to disk."
+    )
+    r2 = analyze(long_step)
+    assert_eq("r2.pct_proc_le_20", r2["pct_procedure_sentences_le_20"], 0.0)
+    assert_true("r2.max_gt_20", r2["max_sentence_words"] > 20, str(r2["max_sentence_words"]))
+
+    # 3. Contractions, dashes, possessives ignored, direct quotes masked from prose counts
+    style_sample = (
+        "We don't know why the team's server failed — maybe it's DNS -- "
+        "though the vote was 7\u20132. She said, \u201cWe can\u2019t stop \u2014 wait.\u201d"
+    )
+    r3 = analyze(style_sample)
+    # Prose contractions: don't, it's (NOT team's, NOT can't inside quote)
+    assert_eq("r3.contraction_count", r3["contraction_count"], 2)
+    # Prose dashes: 1 em-dash + 1 double hyphen (NOT em-dash inside quote)
+    assert_eq("r3.em_dash_count", r3["em_dash_count"], 2)
+    assert_eq("r3.en_dash_count", r3["en_dash_count"], 1)
+
+    # 4. Passive-voice heuristic
+    passive_sample = (
+        "The deployment key was revoked overnight. "
+        "Two alerts were automatically triggered, and the pod is running."
+    )
+    r4 = analyze(passive_sample)
+    assert_eq("r4.passive_voice_count", r4["passive_voice_count"], 2)
+
+    # 5. Verbatim direct-quote preservation (curly quotes + em-dash + en-dash)
+    q_in = 'Great question! The note said, \u201cLet that sink in \u2014 twice.\u201d The vote was 7\u20132.'
+    q_ok = 'The note said, \u201cLet that sink in \u2014 twice.\u201d The vote was 7\u20132.'
+    q_bad = 'The note said, "Let that sink in - twice." The vote was 7-2.'
+    r5_ok = analyze(q_ok, q_in)
+    r5_bad = analyze(q_bad, q_in)
+    assert_eq("r5_ok.all_quotes_preserved", r5_ok["quote_preservation"]["all_quotes_preserved"], True)
+    assert_eq("r5_ok.all_numbers_preserved", r5_ok["numeric_preservation"]["all_numbers_preserved"], True)
+    assert_eq("r5_bad.all_quotes_preserved", r5_bad["quote_preservation"]["all_quotes_preserved"], False)
+    assert_eq("r5_bad.all_numbers_preserved", r5_bad["numeric_preservation"]["all_numbers_preserved"], False)
+
+    # 6. Numeric token preservation + extra (invented) number detection (CF-17 proxy!)
+    num_in = "As of April 30, 17 of 23 stores returned 99.5% uptime for $49.00."
+    num_out_good = "On April 30, 17 of 23 stores showed 99.5% uptime at $49.00."
+    num_out_invented = "On April 30, 17 of 23 stores showed 99.5% uptime at $49.00, beating the 2024 average of 94%."
+    r6_good = analyze(num_out_good, num_in)
+    r6_inv = analyze(num_out_invented, num_in)
+    assert_eq("r6_good.missing", r6_good["numeric_preservation"]["missing_numbers"], [])
+    assert_eq("r6_good.extra", r6_good["numeric_preservation"]["extra_numbers"], [])
+    assert_true("r6_inv.extra_detected", len(r6_inv["numeric_preservation"]["extra_numbers"]) >= 2, str(r6_inv["numeric_preservation"]["extra_numbers"]))
+
+    # 7. AI-tell lexicon counts (HUM-P12, staged openers, not just X but Y, chatbot residue)
+    ai_slop = (
+        "Great question! Let's dive in. Additionally, this robust tapestry is a pivotal testament "
+        "to an enduring landscape. It is not just a faster tool, but a workflow upgrade, "
+        "underscoring how we work. That's the real win. I hope this helps!"
+    )
+    r7 = analyze(ai_slop)
+    at = r7["ai_tells"]
+    assert_eq("r7.overused_count", at["overused_words_count"], 7)
+    assert_eq("r7.variants_count", at["overused_variants_count"], 1)
+    assert_true("r7.openers_ge_2", at["staged_openers_count"] >= 2, str(at["staged_openers"]))
+    assert_eq("r7.not_just", at["not_just_but_y_count"], 1)
+    assert_true("r7.chatbot_ge_2", at["chatbot_residue_count"] >= 2, str(at["chatbot_residue"]))
+
+    # 8. Code block exclusion & verbatim preservation
+    code_in = "Run this command:\n```bash\ncurl --max-retries=3 https://example.com\n```\nThen check status."
+    code_ok = "Run this command:\n```bash\ncurl --max-retries=3 https://example.com\n```\nCheck the status."
+    code_bad = "Run this command:\n```bash\ncurl --max-retries=5 https://example.com\n```\nCheck the status."
+    assert_eq("r8_ok.code_preserved", analyze(code_ok, code_in)["code_preservation"]["all_code_blocks_preserved"], True)
+    assert_eq("r8_bad.code_preserved", analyze(code_bad, code_in)["code_preservation"]["all_code_blocks_preserved"], False)
+    # Code words should not pollute prose counts or contractions.
+    assert_eq("r8_ok.code_block_count", analyze(code_ok)["code_block_count"], 1)
+
+    # 9. Similarity / over-editing proxy
+    same = "I'm glad we moved. I still miss the stupid radiator."
+    rewritten = "Our household relocated to a new residence, yet emotional attachment to the former heating unit persists."
+    sim_same = analyze(same, same)["similarity"]
+    sim_rewritten = analyze(rewritten, same)["similarity"]
+    assert_eq("r9.exact_match", sim_same["exact_match"], True)
+    assert_eq("r9.edit_ratio_zero", sim_same["edit_ratio"], 0.0)
+    assert_eq("r9.lev_zero", sim_same["word_levenshtein_edit_ratio"], 0.0)
+    assert_eq("r9.jaccard_one", sim_same["token_jaccard_similarity"], 1.0)
+    assert_true("r9.rewritten_high_edit", sim_rewritten["edit_ratio"] > 0.7, str(sim_rewritten))
+    assert_true("r9.rewritten_high_lev", sim_rewritten["word_levenshtein_edit_ratio"] > 0.7, str(sim_rewritten))
+
+    # 10. Question: scoping helper
+    q_strict = "Question: Which environment failed?\nQuestion: Do you approve rollback?"
+    q_unprefixed = "Which environment failed?\nShould we roll back now?"
+    assert_eq("r10.strict_prefixed", analyze(q_strict)["questions"]["question_prefix_count"], 2)
+    assert_eq("r10.strict_unprefixed", analyze(q_strict)["questions"]["unprefixed_question_lines"], 0)
+    assert_eq("r10.natural_unprefixed", analyze(q_unprefixed)["questions"]["unprefixed_question_lines"], 2)
+
+    # 11. Paragraph >6 sentences detection
+    big_para = " ".join(f"Sentence number {i} stays short." for i in range(1, 9))
+    assert_eq("r11.para_max", analyze(big_para)["paragraph_max_sentences"], 8)
+
+    # 12. Descriptive sentence >25w detection
+    long_desc = " ".join(["word"] * 28) + "."
+    r12 = analyze(long_desc)
+    assert_eq("r12.pct_desc_le_25", r12["pct_descriptive_sentences_le_25"], 0.0)
+
+    print(f"SELF-TEST PASS ({checks_passed} assertions passed)")
+    return 0
+
+
+def _read_arg_text(path_arg: str | None, text_arg: str | None, label: str) -> str | None:
+    if path_arg and text_arg is not None:
+        raise SystemExit(f"ERROR: Provide either --{label} or --{label}-text, not both.")
+    if path_arg:
+        return Path(path_arg).read_text(encoding="utf-8")
+    return text_arg
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Deterministic prose analyzer for STE Humanizer outputs (Python 3 stdlib only)."
+    )
+    parser.add_argument("--input", help="Path to input/source text file.")
+    parser.add_argument("--output", help="Path to model output text file.")
+    parser.add_argument("--input-text", help="Literal input/source text.")
+    parser.add_argument("--output-text", help="Literal model output text.")
+    parser.add_argument("--json", action="store_true", help="Emit JSON instead of text summary.")
+    parser.add_argument("--self-test", action="store_true", help="Run built-in unit assertions and exit.")
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        return run_self_test()
+
+    input_text = _read_arg_text(args.input, args.input_text, "input")
+    output_text = _read_arg_text(args.output, args.output_text, "output")
+
+    if output_text is None:
+        if not sys.stdin.isatty():
+            output_text = sys.stdin.read()
+        else:
+            parser.error("Provide --output, --output-text, stdin, or --self-test.")
+
+    data = analyze(output_text, input_text)
+    if args.json:
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+    else:
+        print(format_report(data))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
