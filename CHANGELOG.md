@@ -13,7 +13,7 @@ Initial public release candidate of `ste-humanizer`, combining controlled techni
 ### Added
 
 - **Canonical 9-file Agent Skill under `.agents/skills/ste-humanizer/`:**
-  - `SKILL.md` (`1,184` words, `8,826` bytes, `90` lines): lean router with 4-key YAML frontmatter (`name`, `description`, `license`, `metadata`), 4-level trust boundary, verbatim 8-level priority hierarchy, 3-mode quick dispatch (`strict`, `natural` default, `humanized`), 124-word core editing guardrails, 130-word inline fallback ruleset, and 1-level-deep reference loading table.
+  - `SKILL.md` (`1,188` words, `8,883` bytes, `90` lines): lean router with 4-key YAML frontmatter (`name`, `description`, `license`, `metadata`), 4-level trust boundary, verbatim 8-level priority hierarchy, 3-mode quick dispatch (`strict`, `natural` default, `humanized`), 124-word core editing guardrails, 130-word inline fallback ruleset, and 1-level-deep reference loading table.
   - `references/asd-ste100.md`: Issue 9 non-certification notice, 11-rule Shared STE Core, Strict STE delta (including scoped `Question:` prefix and `Result`/`Severity`/`Cause`/`Action` observations), and Natural STE delta.
   - `references/humanizer-patterns.md`: Part 1 core editing workflow (reader framing, `What to protect`, voice preservation, flat-writing guidance, 4-step edit loop with `SEC-08` override, `What to return` table) and Part 2 covering all 26 patterns across Categories A to F (preserving all 7 *weak alone* markers).
   - `references/conflict-resolution.md`: verbatim 8-level priority hierarchy, tie-breaker matrix, `SEC-08` no-fabrication rule (full `SEC-01`–`SEC-10` registry in `research/architecture.md`), and 24 resolved conflicts (`CF-01` to `CF-24`).

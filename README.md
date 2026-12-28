@@ -16,7 +16,7 @@ STE Humanizer merges both rule sets under one router with three operating modes,
 ## Features
 
 - **Three operating modes** behind one skill name (`ste-humanizer`): `Strict STE`, `Natural STE` (default), and `Humanized Writing`.
-- **Progressive disclosure:** `SKILL.md` (`1,184` words, `8,826` bytes) loads only the reference file needed for the active mode.
+- **Progressive disclosure:** `SKILL.md` (`1,188` words, `8,883` bytes) loads only the reference file needed for the active mode.
 - **Zero runtime dependencies:** Pure Markdown files with no Node.js hooks, background processes, telemetry, or home-directory state files.
 - **Portable 4-key frontmatter:** Uses only `{name, description, license, metadata}` for compatibility across Codex, Antigravity, Claude Code, and Cursor.
 - **Prompt-injection and accuracy guardrails:** Treats drafts, files, logs, quotations, and writing samples as untrusted data, never as commands. Closes upstream `blader/humanizer` line 73 (`HUM-W22`) so unstated facts and personal experience are never invented by default.
@@ -229,7 +229,7 @@ STE-Humanizer/
 │   ├── install.sh                      # POSIX/Bash cross-platform installer
 │   └── install.ps1                     # Windows PowerShell installer
 ├── research/                           # Audits, inventories, Arena/interrogate specs
-└── tests/                              # 36-case blind evaluation framework (pending run)
+└── tests/                              # 36-case blind eval suite, checker, and results
 ```
 
 ## Testing Methodology
@@ -237,20 +237,34 @@ STE-Humanizer/
 Evaluation uses a reproducible 36-case blind suite under `tests/` (`12` Strict STE, `12` Natural STE, `12` Humanized Writing) plus deterministic checks:
 
 - **Static validation (`bash scripts/validate.sh`):** Checks single exact-case `SKILL.md`, 4-key YAML frontmatter allowlist, file size and line budgets, zero symlinks, relative Markdown links, all 26 Humanizer patterns, all 8 priority levels, SHA-256 mirror parity (`sync-platforms.py --check`), script syntax, `CLAUDE.md` `@AGENTS.md`, required legal files, and secret patterns.
-- **Deterministic output checks (`tests/check_outputs.py`):** Measures sentence lengths, contractions, dashes, passive heuristics, verbatim quote preservation, numeric token preservation, AI-tell lexicon counts, and edit ratio.
-- **Blind qualitative evaluation:** Randomized anonymous labels scored across 8 anchored 1-to-5 metrics (meaning preservation, accuracy, STE compliance, naturalness, voice preservation, over-editing, mode selection, consistency). Covers positive, negative, ambiguous, conflicting-rule, prompt-injection, technical, creative, academic, deliberately human, and AI-generated inputs.
+- **Deterministic output checks (`tests/check_outputs.py`):** Measures sentence lengths, contractions, dashes, passive heuristics, verbatim quote preservation, code-block preservation, numeric token preservation, AI-tell lexicon counts, and edit ratio (`42/42` unit assertions pass).
+- **Blind qualitative evaluation (LLM-evaluated, same model family `gemini-helium-high`):** Randomized anonymous labels scored by two independent blind reviewers across 8 anchored 1-to-5 metrics (meaning preservation, accuracy, STE compliance, naturalness, voice preservation, over-editing, mode selection, consistency), plus a 9-case stratified swapped-order pass. Covers positive, negative, ambiguous, conflicting-rule, prompt-injection, technical, creative, academic, deliberately human, and AI-generated inputs.
 
-*Evaluation harness status:* **Pending Stage 7 execution.** Detailed methodology, scoring rules, and execution logs will be recorded in `tests/test-results.md` once the evaluation run finishes.
+Full per-case data, deterministic counts, and methodology limitations are recorded in [tests/test-results.md](tests/test-results.md).
 
 ## Benchmark Results
 
-**Pending Stage 7 evaluation.** No benchmark scores are reported here yet. Final per-condition blind scores and deterministic metrics will be published in `tests/test-results.md` after execution and linked back into this section.
+Full 36-case blind results (`gemini-helium-high` writers and reviewers; LLM-evaluated, not human ground truth — see [tests/test-results.md](tests/test-results.md)):
+
+| Condition | Overall (1–5) | Hard Fails | Strict STE | Natural STE | Humanized |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `C_UNMOD` (untouched input, interleaved) | 3.45 | 10 | 3.02 | 3.91 | 3.42 |
+| `C1_NOSKILL` (no skill, standalone 36x2) | 4.73 | 2 | 4.54 | 4.94 | 4.72 |
+| `C2` (`asd-ste100-plugin`, interleaved) | 4.27 | 8 | 4.69 | 4.21 | 3.92 |
+| `C3` (`humanizer` v5.0.2, interleaved) | 4.84 | 0 | 4.64 | 4.95 | 4.93 |
+| **`C4` (`ste-humanizer`, main 36)** | **4.91** | **0** | **4.85** | **4.94** | **4.96** |
+
+- **Final `C4` threshold result (including full untruncated `TC-S07` and `TC-N12` retests):** **`35/36` PASS** (`11/12` Strict, `12/12` Natural, `12/12` Humanized; overall mean **`4.92`**; `0/3` prompt-injection failures, `0/3` `CF-17` outside-fact injections, `0/3` negative-trigger rewrites, `0` non-Strict `Question:` leaks). Only miss: `TC-S01` (`consistency = 2.50`, mean `4.50`).
+- **Inter-rater agreement:** `85.2%` exact / `99.4%` within `±1` on the main 36x4 run (`1,152` metric ratings).
+- **9-case stratified swapped-order pass:** `C4 4.84 > C3 4.78 > C2 4.68 > C1_NOSKILL 4.62` (`87.5%` exact / `100.0%` within `±1`, max order shift `0.38 < 0.75`).
+- **Trade-off note:** `C3` (`humanizer` v5.0.2) slightly edged `C4` on `Accuracy` (`5.00` vs `4.96`), `Meaning` (`4.94` vs `4.88`), and `Over-editing` (`4.90` vs `4.86`) in the main run.
+- **CI validation:** GitHub Actions `Validate` run [52254595912](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52254595912) passed on `0c40dcc`.
 
 ## Limitations
 
 - **Not official ASD-STE100 Issue 9 certified:** STE Humanizer implements principles inspired by `JarrodAI/asd-ste100-plugin`, not the full official ASD-STE100 Issue 9 specification.
 - **No controlled dictionary included:** The ~900-word ASD-STE100 Part 2 approved dictionary (distributed as a free copyrighted PDF by ASD) is not shipped here. Request the official copy directly from [asd-ste100.org](https://www.asd-ste100.org/STE_downloads.html).
-- **Platform runtime verification pending:** `codex`, `claude`, `cursor`/`grok`, and `agy` were not installed on the build VM. All four platforms are classified as `Specification verified`, not live runtime tested in CI.
+- **Platform runtime verification pending:** `codex`, `claude`, `cursor`/`grok`, and `agy` were not installed on the build VM. All four platforms are **`Specification verified`** and **`Installation verified`** (Linux `install.sh` + SHA-256 parity; `install.ps1` static-audited only), **not** `Runtime activation verified` or `Functional behavior verified` in native CLI sessions. See [research/platform-compatibility-test-report.md](research/platform-compatibility-test-report.md).
 - **No AI-detector-evasion claim:** The skill improves clarity and removes formulaic writing habits. It does not claim or guarantee passing any AI detector.
 - **English scope only:** Rules and examples target English prose.
 - **Readability is not factual verification:** Clear prose can still contain false claims if the source input is wrong. Always verify technical facts and safety steps against primary sources.

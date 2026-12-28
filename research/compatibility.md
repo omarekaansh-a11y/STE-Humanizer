@@ -172,7 +172,7 @@ metadata:
 - **Exact casing & no nested `SKILL.md`:** Codex ignores `SKILL.MD` (`#20637`) and can recursively register stray nested `SKILL.md` files inside symlinked packages (`#22275`). Assert exactly one `SKILL.md` at the skill root.
 - **Other Codex caveats:** `--add-dir` does not discover skills (`#21524`); Codex Cloud repo-skill gap reported (`#52266`); Codex desktop `~/.agents/skills` indexing drift reported (`#28505`); Codex IDE extension supports standalone skills but not plugins.
 
-### DR-04: `CLAUDE.md` Must Use `@AGENTS.md` Import Syntax
+### DR-04 (Resolved in `CLAUDE.md:3`): `CLAUDE.md` Must Use `@AGENTS.md` Import Syntax
 
 - **Direct repo inspection (`2026-12-26`):** `/home/antigravity/STE-Humanizer/CLAUDE.md` line 3 currently reads:
   ```markdown
@@ -191,7 +191,7 @@ metadata:
 - **`.agents/rules/*.md` mandatory YAML frontmatter:** Every modular rule under `.agents/rules/*.md` (and `~/.gemini/config/rules/*.md`) **must** have YAML frontmatter with a valid snake_case `trigger:` value (`always_on`, `model_decision`, `glob`, or `manual`). Files missing frontmatter or using camelCase (for example `alwaysOn`) are **silently discarded**. `trigger: manual` is **unsupported** in Antigravity CLI.
 - **Scan limits:** Flat one-level scan inside `skills/` (except SemVer `skills/<package>/<version>/SKILL.md`). Opening a repo root does not load subfolder `.agents/skills/` or subfolder `AGENTS.md`.
 - **Local VM observation:** 57 of 58 skills in `/home/antigravity/.gemini/skills/` are `< 24,000 B` and `< 500` lines (only `reverse-engineer-anything` exceeds both at 35,348 B / 510 lines).
-- **Note on root `AGENTS.md`:** Keep `AGENTS.md` short (currently 1,042 bytes) so it consumes minimal space in Antigravity's 20,000-token rules budget and Codex's 32 KiB `project_doc_max_bytes` cap.
+- **Note on root `AGENTS.md`:** Keep `AGENTS.md` short (currently 1,053 bytes) so it consumes minimal space in Antigravity's 20,000-token rules budget and Codex's 32 KiB `project_doc_max_bytes` cap.
 
 ### DR-06: Runtime CLIs Unavailable — Honest `Specification verified` Status
 

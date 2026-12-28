@@ -155,7 +155,7 @@ interface:
   short_description: "Write clear technical prose or natural human-sounding text"
   default_prompt: "Use $ste-humanizer to rewrite this text in clear, natural prose without changing its facts."
 ```
-*(59 chars in `short_description`, within 25–64 char guideline; quotes all strings; omits `policy` so implicit invocation stays at default `true`.)*
+*(58 chars in `short_description`, within 25–64 char guideline; quotes all strings; omits `policy` so implicit invocation stays at default `true`.)*
 
 ---
 
@@ -204,7 +204,7 @@ From `https://learn.chatgpt.com/docs/agent-configuration/agents-md`:
 | `agents/openai.yaml` | **Not present.** | Present at repo root (`agents/openai.yaml`, NOT inside `skills/humanizer/`). Quotes all strings; sets `display_name`, `short_description` (39 chars), `default_prompt` (`Use $humanizer ...`). |
 | `.agents/skills/` | **Not used** (uses `.agents/rules/asd-ste100.md` generated copy for Antigravity IDE). | **Not used** (root `SKILL.md` + `skills/humanizer/SKILL.md` copy for `gh skill`). |
 | `AGENTS.md` | Generated copy of always-on STE rules (via `scripts/sync.js`), installed with HTML marker block `<!-- asd-ste100-plugin -->`. | Contributor/maintenance guide (how to edit, validate, sync without breaking package). |
-| Hooks | `hooks/claude-codex-hooks.json` uses `SessionStart` + `UserPromptSubmit` with `${CLAUDE_PLUGIN_ROOT}` and `node`. **Verified compatible:** official `hooks.md` (lines 406–413) confirms Codex sets `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` alongside `PLUGIN_ROOT` and `PLUGIN_DATA`. Requires `node` on `PATH` and user trust via `/hooks`. | None (pure Markdown skill). |
+| Hooks | `hooks/claude-codex-hooks.json` uses `SessionStart` + `UserPromptSubmit` with `${CLAUDE_PLUGIN_ROOT}` and `node`. **Specification verified:** official `hooks.md` (lines 406–413) confirms Codex sets `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` alongside `PLUGIN_ROOT` and `PLUGIN_DATA`. Requires `node` on `PATH` and user trust via `/hooks`. | None (pure Markdown skill). |
 | `SKILL.md` frontmatter | `name`, `description` only. | `name`, `description`, `license: MIT`, `metadata.version: "5.0.2"`. `validate-package.py` forbids `version:`, `compatibility:`, `allowed-tools:`. |
 | Install docs | `codex plugin marketplace add` + `codex plugin add` + `/hooks` trust + restart. Remove: `codex plugin remove asd-ste100-plugin`. | `npx skills add blader/humanizer --global --agent codex` **or** `codex plugin marketplace add blader/humanizer` + `codex plugin add humanizer@humanizer`. |
 | Upstream test claim | README states "Plugin install tested in a temporary Codex home." | No Codex runtime test claim in README; CI runs `validate-package.py`. |

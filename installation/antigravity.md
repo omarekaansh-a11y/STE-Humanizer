@@ -344,9 +344,9 @@ In the Antigravity App, rules and agent skills (pure Markdown) **do** load witho
 - **Remote Agents isolation:** Local global skills do not transfer to cloud Remote Agents sessions; commit `.agents/skills/` to the attached GitHub repo or upload via **Plugins > Skills**.
 - **CLI `manual` rule gap:** `trigger: manual` rules are not supported in Antigravity CLI.
 - **Built-in command precedence:** Skills cannot override built-in commands or `/plugin`.
-- **No official ASD-STE100 certification:** `ste-humanizer` applies principles adapted from `JarrodAI/asd-ste100-plugin` and `blader/humanizer`. It does not ship the official ASD-STE100 Issue 9 controlled dictionary or claim formal compliance/certification.
+- **No official ASD-STE100 certification:** `ste-humanizer` applies principles adapted from `JarrodAI/asd-ste100-plugin` and `blader/humanizer`. It does not ship the official ASD-STE100 Issue 9 controlled dictionary, claim formal compliance/certification, or claim AI-detector evasion.
 
-### Host-Side Verification Checklist (to Upgrade to `Verified`)
+### Host-Side Verification Checklist (to Upgrade from `Specification verified` / `Installation verified` to `Runtime activation verified` & `Functional behavior verified`)
 
 Run these checks on a workstation with Google Antigravity installed:
 

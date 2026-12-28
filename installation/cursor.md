@@ -354,11 +354,12 @@ Do **not** convert `ste-humanizer` into a `.cursor/rules/*.mdc` rule with `alway
 - **Cloud Agent sync and Automations limits.** `~/.agents/skills/` does not sync to Cloud Agents. Automations do not load synced personal skills and require repo-committed `.cursor/skills/`.
 - **Surface path asymmetry.** Terminal UI (`grok`) reads `./.grok/skills/` at project scope and `~/.grok/skills/` + `~/.agents/skills/` at user scope, while Agents Window reads `.cursor/skills/` + `.agents/skills/` + compat folders and `~/.cursor/skills/` for Cloud Agent sync. Rule loading also differs between surfaces.
 - **No `$ARGUMENTS` substitution.** Mode overrides (`strict`, `natural`, `humanized`) must be written as natural-language prose after `/ste-humanizer`.
+- **No official ASD-STE100 certification or AI-detector claims:** `ste-humanizer` applies principles adapted from `JarrodAI/asd-ste100-plugin` and `blader/humanizer`. It does not ship the official ASD-STE100 Issue 9 controlled dictionary, claim formal compliance/certification, or claim AI-detector evasion.
 - **No Cursor plugin manifest shipped.** Direct GitHub import via **Customize** requires `.cursor-plugin/marketplace.json` and an explicit `"skills"` entry in `.cursor-plugin/plugin.json`.
 - **Minimal portable frontmatter.** Canonical `SKILL.md` keeps only `{name, description, license, metadata}` for cross-platform compatibility and omits Cursor-only keys (`icon`, `color`, `paths`, `disable-model-invocation`, `user-invocable`, `argument-hint`, `when-to-use`). Terminal UI accepts and ignores `license` and `compatibility`; Agents Window docs do not list `license`.
 - **External bug citations.** Forum reports (`#150137`, `#151764`, `#161142`, `#162287`, `#163761`, `#164400`, `#169575`, `#174945`) and `vercel-labs/skills` issues (`#287`, `#1771`) are cited as community or staff-confirmed reports retrieved on `2026-12-26`, not reproduced on the build VM.
 
-### Host-Side Verification Checklist (To Mark `Verified`)
+### Host-Side Verification Checklist (to Upgrade to `Runtime activation verified` & `Functional behavior verified`)
 
 Run these checks on a machine with Cursor installed:
 

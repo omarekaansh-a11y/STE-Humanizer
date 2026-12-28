@@ -235,7 +235,7 @@ Never edit `.claude/skills/ste-humanizer/` directly inside the `STE-Humanizer` r
 
 ### In a Consumer Project or User Scope
 
-Use the install script with `--update` (backs up the previous differing copy to `${TMPDIR:-/tmp}/ste-humanizer-backups/<timestamp>-<pid>/` before replacing and verifies SHA-256 hashes):
+Use the install script with `--update` (backs up the previous differing copy to `${TMPDIR:-/tmp}/ste-humanizer-backup.XXXXXXXX/` before replacing and verifies SHA-256 hashes):
 
 Linux / macOS / WSL:
 
@@ -341,7 +341,7 @@ Keep `.claude/skills/ste-humanizer/` **byte-identical** to `.agents/skills/ste-h
 Claude Code loads rendered `SKILL.md` into the conversation **once** and does not re-read it on later turns. On auto-compaction, Claude Code re-attaches only the **first 5,000 tokens** of each invoked skill, sharing a **25,000-token combined budget** across invoked skills (most-recently-invoked first).
 
 - `ste-humanizer/SKILL.md` keeps the trust boundary, 8-level priority hierarchy, mode routing table, and core guardrails near the top of the file.
-- Its size is `8,826` bytes / `90` lines (well under the 500-line guideline and ~`1,575` estimated tokens), so it fits inside the 5,000-token re-attachment limit.
+- Its size is `8,883` bytes / `90` lines (well under the 500-line guideline and ~`1,575` estimated tokens), so it fits inside the 5,000-token re-attachment limit.
 - If other large skills crowd out the 25,000-token combined budget after compaction, re-invoke `/ste-humanizer` or disable unused skills in `/skills`.
 
 ### Skill does not appear in `/skills` or fails to auto-trigger
@@ -386,9 +386,10 @@ Although Claude Code CLI can follow and deduplicate symlinked skill folders, Git
 - **Compaction and turn lifecycle:** `SKILL.md` loads once per session (not re-read on later turns). Auto-compaction re-attaches only the first 5,000 tokens per skill inside a 25,000-token combined budget.
 - **Pre-v2.1.280 `manifest.json` hazard:** Do not place `manifest.json` directly inside `~/.claude/skills/` on older Claude Code versions.
 - **Sandbox nested-skill limit:** Sandbox mode blocks auto-loading of nested subdirectory `.claude/skills/` on file touch.
+- **No official ASD-STE100 certification or AI-detector claims:** `ste-humanizer` applies principles adapted from `JarrodAI/asd-ste100-plugin` and `blader/humanizer`. It does not ship the official ASD-STE100 Issue 9 controlled dictionary, claim formal compliance/certification, or claim AI-detector evasion.
 - **No Claude Code plugin marketplace in v1.0.0:** This release ships a committed `.claude/skills/ste-humanizer/` directory, not a `.claude-plugin/` marketplace manifest.
 
-### Host-Side Smoke Test Checklist (to Upgrade to `Verified`)
+### Host-Side Smoke Test Checklist (to Upgrade from `Specification verified` / `Installation verified` to `Runtime activation verified` & `Functional behavior verified`)
 
 Run these checks on a machine with Claude Code installed:
 
