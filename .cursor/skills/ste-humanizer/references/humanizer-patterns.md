@@ -194,7 +194,7 @@ Headings aid navigation, not hype. Prefer sentence case unless the publication u
 
 #### 21. Curly quotation marks `[HUM-P21]`
 *Weak alone.* Editors auto-curl quotes, so curly marks alone prove little. Match target format in new prose; always preserve existing direct quotations verbatim, including original delimiters (Section 1.2).
-- **Before:** Press “Save”, then "Done".
+- **Before:** Press “Save”, then "Done". *(UI label in new prose, not a direct quote.)*
 - **After:** Press "Save", then "Done".
 
 ---
@@ -237,4 +237,4 @@ In replies/threads, lead with the decision or answer. Cut shared background and 
 
 - **Upstream skill:** `blader/humanizer` v5.0.2 (MIT, Copyright 2025 Siqi Chen), adapted with `SEC-08` / `CF-17` factual fidelity.
 - **Conceptual inspiration:** Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) (WikiProject AI Cleanup, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). No verbatim Wikipedia prose or tables reproduced.
-- **Variation by model and genre (citation only):** [El Attar et al. (2026)](https://arxiv.org/abs/2606.04177) (`arXiv:2606.04177`, CC BY-SA 4.0); [Rallapalli et al. (2026)](https://aclanthology.org/2026.findings-emnlp.1375/) (`2026.findings-emnlp.1375`).
+- **Variation by model and genre (citation only):** [El Attar et al. (2026)](https://arxiv.org/abs/2606.04177) (`arXiv:2606.04177`, CC BY-SA 4.0); [Rallapalli et al. (2026)](https://aclanthology.org/2026.findings-emnlp.1375/) (`2026.findings-emnlp.1375`, CC BY 4.0).

@@ -103,13 +103,31 @@ import tempfile
 from pathlib import Path
 
 root = Path(sys.argv[1])
-py_files = sorted(
-    p
-    for base in (root / "scripts", root / ".agents" / "skills" / "ste-humanizer" / "scripts")
-    if base.exists()
-    for p in base.rglob("*.py")
-    if p.is_file()
-)
+root_resolved = root.resolve()
+
+
+def has_symlink_in_path(rel_path: Path) -> bool:
+    cur = root_resolved
+    for part in rel_path.parts:
+        cur = cur / part
+        if os.path.islink(cur):
+            return True
+        try:
+            cur.resolve().relative_to(root_resolved)
+        except ValueError:
+            return True
+    return False
+
+
+py_files = []
+for rel_base in (Path("scripts"), Path(".agents/skills/ste-humanizer/scripts")):
+    if has_symlink_in_path(rel_base):
+        print(f"FAIL:Symlink forbidden in Python script search path: {rel_base.as_posix()}")
+        sys.exit(0)
+    base = root / rel_base
+    if base.exists():
+        py_files.extend(p for p in base.rglob("*.py") if p.is_file() and not p.is_symlink())
+py_files = sorted(py_files)
 if not py_files:
     print("FAIL:no .py scripts found under scripts/")
     sys.exit(0)
@@ -155,6 +173,7 @@ import unicodedata
 from pathlib import Path
 
 root = Path(sys.argv[1])
+root_resolved = root.resolve()
 canon = root / ".agents" / "skills" / "ste-humanizer"
 skill_dirs = [
     root / ".agents" / "skills" / "ste-humanizer",
@@ -175,10 +194,27 @@ def emit(level: str, msg: str) -> None:
 # --- A1 / C4: Zero symlinks & single exact-case SKILL.md across all 3 skill dirs ---
 symlink_hits = []
 nested_or_bad_case = []
+canon_safe = True
 for sdir in skill_dirs:
     rel_sdir = sdir.relative_to(root).as_posix()
-    if sdir.is_symlink():
-        symlink_hits.append(f"{rel_sdir} (root dir is symlink)")
+    cur = root_resolved
+    path_blocked = False
+    for part in sdir.relative_to(root).parts:
+        cur = cur / part
+        rel_cur = cur.relative_to(root_resolved).as_posix()
+        if os.path.islink(cur):
+            symlink_hits.append(f"{rel_cur} (symlink in path)")
+            path_blocked = True
+            break
+        try:
+            cur.resolve().relative_to(root_resolved)
+        except ValueError:
+            symlink_hits.append(f"{rel_cur} (escapes repo root)")
+            path_blocked = True
+            break
+    if path_blocked:
+        if sdir == canon:
+            canon_safe = False
         continue
     if not sdir.exists():
         continue
@@ -353,7 +389,9 @@ def parse_frontmatter(fm_text: str) -> tuple[dict, list[str], dict[str, tuple[st
 skill_md = canon / "SKILL.md"
 skill_text = ""
 fm_data: dict = {}
-if not skill_md.exists() or not skill_md.is_file():
+if not canon_safe:
+    emit("FAIL", "Skipped canonical SKILL.md validation due to symlink in path")
+elif not skill_md.exists() or not skill_md.is_file():
     emit("FAIL", "Canonical SKILL.md missing: .agents/skills/ste-humanizer/SKILL.md")
 else:
     raw = skill_md.read_bytes()
@@ -481,7 +519,7 @@ ref_ex_errors = []
 ref_ex_files = []
 for subdir_name in ("references", "examples"):
     sdir = canon / subdir_name
-    if not sdir.exists():
+    if not canon_safe or not sdir.exists():
         continue
     for fp in sorted(sdir.rglob("*")):
         if not fp.is_file() or fp.is_symlink():
@@ -513,7 +551,7 @@ else:
     emit("PASS", f"Resource budgets (<24,000 B & <800 lines) on {len(ref_ex_files)} files")
 
 # Total bundle size (<2 MiB, <100 files for Antigravity Remote Agents)
-if canon.exists() and not canon.is_symlink():
+if canon_safe and canon.exists() and not canon.is_symlink():
     bundle_files = [p for p in canon.rglob("*") if p.is_file() and not p.is_symlink()]
     bundle_bytes = sum(p.stat().st_size for p in bundle_files)
     if len(bundle_files) >= 100 or bundle_bytes >= 2 * 1024 * 1024:
@@ -524,7 +562,7 @@ if canon.exists() and not canon.is_symlink():
 
 # --- Optional agents/openai.yaml validation ---
 openai_yaml = canon / "agents" / "openai.yaml"
-if openai_yaml.exists() and openai_yaml.is_file():
+if canon_safe and openai_yaml.exists() and openai_yaml.is_file():
     oy_errs = []
     oy_text = openai_yaml.read_text(encoding="utf-8")
     for idx, ln in enumerate(oy_text.splitlines(), 1):
@@ -562,7 +600,7 @@ def strip_code(md: str) -> str:
 
 
 link_errors = []
-md_files = sorted(canon.rglob("*.md")) if canon.exists() else []
+md_files = sorted(canon.rglob("*.md")) if canon_safe and canon.exists() else []
 link_re = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 for mf in md_files:
     if mf.is_symlink():
@@ -618,7 +656,7 @@ else:
 
 # --- Content completeness: 26 Humanizer patterns & 8 priority levels ---
 hum_ref = canon / "references" / "humanizer-patterns.md"
-if not hum_ref.exists():
+if not canon_safe or not hum_ref.exists():
     emit("FAIL", "Missing references/humanizer-patterns.md (cannot verify 26 patterns)")
 else:
     htxt = hum_ref.read_text(encoding="utf-8", errors="replace")
@@ -645,7 +683,7 @@ for label, fpath in (
     ("references/conflict-resolution.md", canon / "references" / "conflict-resolution.md"),
     ("SKILL.md", skill_md),
 ):
-    if not fpath.exists():
+    if not canon_safe or not fpath.exists():
         emit("FAIL", f"Missing {label} (cannot verify 8 priority levels)")
         continue
     low = fpath.read_text(encoding="utf-8", errors="replace").lower()
@@ -699,6 +737,10 @@ SECRET_PATTERNS = [
     ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
     ("Slack token", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{16,}\b")),
     ("Firecrawl API key", re.compile(r"\bfc-[0-9a-fA-F]{24,}\b")),
+    ("Vercel token", re.compile(r"\bvcp_[A-Za-z0-9_-]{20,}\b")),
+    ("Hugging Face token", re.compile(r"\bhf_[A-Za-z0-9]{20,}\b")),
+    ("Stripe API key", re.compile(r"\b(?:sk|pk)_(?:live|test)_[A-Za-z0-9_-]{16,}\b")),
+    ("JWT token", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]+)?\b")),
     ("Private key block", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----")),
 ]
 
@@ -720,6 +762,10 @@ secret_hits = []
 for rel in tracked_paths:
     fp = root / rel
     if not fp.is_file() or fp.is_symlink():
+        continue
+    try:
+        fp.resolve().relative_to(root_resolved)
+    except ValueError:
         continue
     if fp.stat().st_size > 2 * 1024 * 1024:
         continue

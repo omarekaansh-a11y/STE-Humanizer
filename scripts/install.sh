@@ -141,9 +141,9 @@ fi
 compute_sha256() {
   local file="$1"
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "${file}" | awk '{print $1}'
+    sha256sum -- "${file}" | awk '{print $1}'
   elif command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 "${file}" | awk '{print $1}'
+    shasum -a 256 -- "${file}" | awk '{print $1}'
   elif command -v openssl >/dev/null 2>&1; then
     openssl dgst -sha256 "${file}" | awk '{print $NF}'
   else
@@ -198,6 +198,55 @@ check_no_symlinks() {
     return 1
   fi
 }
+
+check_no_path_symlinks() {
+  local base="$1"
+  local dest="$2"
+  local base_norm="${base%/}"
+  if [[ -z "${base_norm}" ]]; then
+    base_norm="/"
+  fi
+  local rel
+  if [[ "${base_norm}" == "/" ]]; then
+    rel="${dest#/}"
+  elif [[ "${dest}" == "${base_norm}/"* ]]; then
+    rel="${dest#"${base_norm}/"}"
+  else
+    echo "ERROR: Destination escapes base root (${base_norm}): ${dest}" >&2
+    return 1
+  fi
+  local cur="${base_norm}"
+  local part
+  local -a parts=()
+  IFS='/' read -r -a parts <<< "${rel}"
+  for part in "${parts[@]}"; do
+    [[ -z "${part}" || "${part}" == "." ]] && continue
+    if [[ "${part}" == ".." ]]; then
+      echo "ERROR: Refusing parent traversal in destination path: ${dest}" >&2
+      return 1
+    fi
+    if [[ "${cur}" == "/" ]]; then
+      cur="/${part}"
+    else
+      cur="${cur}/${part}"
+    fi
+    if [[ -L "${cur}" ]]; then
+      echo "ERROR: Refusing to follow symlink path component: ${cur}" >&2
+      return 1
+    fi
+  done
+  local dest_real
+  dest_real="$(real_path_safe "${dest}")"
+  if [[ "${base_norm}" != "/" && "${dest_real}" != "${base_norm}/"* ]]; then
+    echo "ERROR: Resolved destination escapes base root (${base_norm}): ${dest} -> ${dest_real}" >&2
+    return 1
+  fi
+}
+
+BASE_DIR="$(real_path_safe "${BASE_DIR}")"
+if [[ "${BASE_DIR}" != "/" ]]; then
+  BASE_DIR="${BASE_DIR%/}"
+fi
 
 # Emit platform-specific warnings from compatibility.md (DR-02).
 if [[ "${PLATFORM}" == "cursor" || "${PLATFORM}" == "all" ]]; then
@@ -256,6 +305,10 @@ else
   esac
 fi
 
+for dest in "${DESTS[@]}"; do
+  check_no_path_symlinks "${BASE_DIR}" "${dest}" || exit 1
+done
+
 confirm_action() {
   local prompt="$1"
   if [[ "${ASSUME_YES}" -eq 1 ]]; then
@@ -281,7 +334,6 @@ confirm_action() {
 }
 
 CANON_REAL="$(real_path_safe "${CANONICAL_SRC}")"
-TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 
 if [[ "${UNINSTALL}" -eq 1 ]]; then
   for dest in "${DESTS[@]}"; do
@@ -314,6 +366,7 @@ if [[ "${UNINSTALL}" -eq 1 ]]; then
 fi
 
 # Validate canonical source before installing or updating.
+check_no_path_symlinks "${REPO_ROOT}" "${CANONICAL_SRC}"
 if [[ ! -d "${CANONICAL_SRC}" ]]; then
   echo "ERROR: Canonical skill source directory not found: ${CANONICAL_SRC}" >&2
   exit 1
@@ -325,7 +378,7 @@ if [[ -z "${SRC_MANIFEST}" ]]; then
   exit 1
 fi
 
-BACKUP_ROOT="${TMPDIR:-/tmp}/ste-humanizer-backups/${TIMESTAMP}-$$"
+BACKUP_ROOT=""
 
 for dest in "${DESTS[@]}"; do
   dest_real="$(real_path_safe "${dest}")"
@@ -365,14 +418,18 @@ for dest in "${DESTS[@]}"; do
     fi
 
     slug="$(printf '%s' "${dest}" | tr '/: ' '___' | sed 's/^_*//')"
-    backup_dir="${BACKUP_ROOT}/${slug}/${SKILL_NAME}"
     if [[ "${DRY_RUN}" -eq 1 ]]; then
-      echo "[DRY-RUN] Would back up existing ${dest} -> ${backup_dir}"
+      echo "[DRY-RUN] Would back up existing ${dest} -> ${TMPDIR:-/tmp}/ste-humanizer-backup.XXXXXXXX/${slug}/${SKILL_NAME}"
       echo "[DRY-RUN] Would replace ${dest} from ${CANONICAL_SRC} (regular file copies)"
       continue
     fi
 
-    mkdir -p "$(dirname "${backup_dir}")"
+    if [[ -z "${BACKUP_ROOT}" ]]; then
+      BACKUP_ROOT="$(umask 077 && mktemp -d "${TMPDIR:-/tmp}/ste-humanizer-backup.XXXXXXXX")"
+      chmod 700 -- "${BACKUP_ROOT}"
+    fi
+    backup_dir="${BACKUP_ROOT}/${slug}/${SKILL_NAME}"
+    (umask 077 && mkdir -p "$(dirname "${backup_dir}")")
     cp -RPp -- "${dest}" "${backup_dir}"
     echo "Backup saved: ${backup_dir}"
     rm -rf -- "${dest}"

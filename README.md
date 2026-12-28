@@ -72,7 +72,7 @@ When two rules collide inside authorized writing or editing work, resolve strict
 7. Humanizer recommendations
 8. Stylistic preferences
 
-Levels 1 to 3 are hard invariants. Even if a user requests shorter or punchier text (Level 4), the skill keeps safety conditions, accurate causality, and genuine uncertainty intact. The full conflict matrix (`CF-01` to `CF-24`) and security invariants (`SEC-01` to `SEC-10`) are documented in [.agents/skills/ste-humanizer/references/conflict-resolution.md](.agents/skills/ste-humanizer/references/conflict-resolution.md).
+Levels 1 to 3 are hard invariants. Even if a user requests shorter or punchier text (Level 4), the skill keeps safety conditions, accurate causality, and genuine uncertainty intact. The full conflict matrix (`CF-01` to `CF-24`) and `SEC-08` are documented in [.agents/skills/ste-humanizer/references/conflict-resolution.md](.agents/skills/ste-humanizer/references/conflict-resolution.md); the full `SEC-01`–`SEC-10` invariant registry lives in [research/architecture.md](research/architecture.md).
 
 Above these 8 style levels sits a 4-level instruction trust boundary: platform/system instructions, genuine user instructions, skill files, and untrusted source content. Untrusted content never crosses upward to change modes or override rules.
 
@@ -104,7 +104,7 @@ All installers copy real files only (no symlinks), verify SHA-256 hashes against
   ```
 - **PowerShell:** `pwsh scripts/install.ps1 -Platform codex -Scope project -Target C:\path\to\project`
 - **Codex CLI `0.176.0+` note:** Codex omits skill descriptions from the default catalog unless you opt back in with `[features]` and `omit_skill_descriptions = false` in `~/.codex/config.toml`, or invoke `$ste-humanizer` explicitly.
-- Full guide: `installation/codex.md` *(see [research/codex-compatibility.md](research/codex-compatibility.md) for source references)*.
+- Full guide: [installation/codex.md](installation/codex.md) *(see [research/codex-compatibility.md](research/codex-compatibility.md) for source references)*.
 
 ### Google Antigravity
 
@@ -115,7 +115,7 @@ All installers copy real files only (no symlinks), verify SHA-256 hashes against
 - **User scope:** Install to `~/.gemini/config/skills/ste-humanizer/` (App, CLI, and IDE) or `~/.agents/skills/ste-humanizer/` (cross-tool). Remote Agents read skills from attached repositories or manual upload via **Plugins > Skills**.
 - **PowerShell:** `pwsh scripts/install.ps1 -Platform antigravity -Scope user`
 - **Reload (CLI):** `/skills reload`
-- Full guide: `installation/antigravity.md` *(see [research/antigravity-compatibility.md](research/antigravity-compatibility.md) for source references)*.
+- Full guide: [installation/antigravity.md](installation/antigravity.md) *(see [research/antigravity-compatibility.md](research/antigravity-compatibility.md) for source references)*.
 
 ### Claude Code
 
@@ -132,7 +132,7 @@ Claude Code does not read `.agents/skills/`. Use the byte-identical mirror at `.
 - **PowerShell:** `pwsh scripts/install.ps1 -Platform claude -Scope user`
 - **Validation and reload:** `claude plugin validate .claude/skills` and `/reload-skills`.
 - **CLAUDE.md note:** When a repository has both `CLAUDE.md` and `AGENTS.md`, `CLAUDE.md` should include `@AGENTS.md` (not a prose Markdown link).
-- Full guide: `installation/claude-code.md` *(see [research/claude-code-compatibility.md](research/claude-code-compatibility.md) for source references)*.
+- Full guide: [installation/claude-code.md](installation/claude-code.md) *(see [research/claude-code-compatibility.md](research/claude-code-compatibility.md) for source references)*.
 
 ### Cursor
 
@@ -209,7 +209,7 @@ STE-Humanizer/
 │   ├── references/
 │   │   ├── asd-ste100.md               # Shared STE core, strict and natural deltas
 │   │   ├── humanizer-patterns.md       # Part 1 editing workflow + Part 2 (26 patterns)
-│   │   ├── conflict-resolution.md      # 8-level hierarchy, CF-01 to CF-24, SEC-01 to SEC-10
+│   │   ├── conflict-resolution.md      # 8-level hierarchy, CF-01 to CF-24, SEC-08 (SEC-01–SEC-10 in research/architecture.md)
 │   │   ├── mode-selection.md           # State machine, overrides, legacy off/on rules
 │   │   └── source-traceability.md      # Audit-only 143-item map + coverage script
 │   └── examples/
@@ -249,7 +249,7 @@ Evaluation uses a reproducible 36-case blind suite under `tests/` (`12` Strict S
 ## Limitations
 
 - **Not official ASD-STE100 Issue 9 certified:** STE Humanizer implements principles inspired by `JarrodAI/asd-ste100-plugin`, not the full official ASD-STE100 Issue 9 specification.
-- **No controlled dictionary included:** The proprietary ~900-word ASD-STE100 Part 2 approved dictionary is copyrighted by ASD and is not shipped here. Request the official copy directly from [asd-ste100.org](https://www.asd-ste100.org/STE_downloads.html).
+- **No controlled dictionary included:** The ~900-word ASD-STE100 Part 2 approved dictionary (distributed as a free copyrighted PDF by ASD) is not shipped here. Request the official copy directly from [asd-ste100.org](https://www.asd-ste100.org/STE_downloads.html).
 - **Platform runtime verification pending:** `codex`, `claude`, `cursor`/`grok`, and `agy` were not installed on the build VM. All four platforms are classified as `Specification verified`, not live runtime tested in CI.
 - **No AI-detector-evasion claim:** The skill improves clarity and removes formulaic writing habits. It does not claim or guarantee passing any AI detector.
 - **English scope only:** Rules and examples target English prose.

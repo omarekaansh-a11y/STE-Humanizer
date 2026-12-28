@@ -142,7 +142,7 @@ title: cache-cli
 
 ## Overview
 
-`cache-cli` clears and inspects entries in your local build cache.
+`cache-cli` clears and inspects entries in your build cache.
 
 You can remove entries under `--prefix` or print TTLs from `~/.cache/app/meta.json`. Use `--dry-run` to preview deletions before running them. See the [config guide](./docs/config.md) for details.
 
@@ -151,7 +151,7 @@ cache-cli clear --prefix assets/ --dry-run
 ```
 ````
 
-*What changed:* Removed the decorative emoji heading (`§20`), heading-echo opener (`§24`), ornate copulative (`serves as`, `§18`), AI buzzword/sales cluster (`robust`, `groundbreaking`, `landscape`, `additionally`, `showcases`, `§12`/`§16`), redundant bold-label bullets (`§19`), and shallow `-ing` puffery (`§15`). Preserved YAML frontmatter, code block, CLI flags, file path, and relative link target verbatim.
+*What changed:* Removed the decorative emoji heading (`§20`), heading-echo opener (`§24`), ornate copulative (`serves as`, `§18`), AI buzzword/sales cluster (`robust`, `groundbreaking`, `landscape`, `additionally`, `showcases`, `§12`/`§16`), redundant bold-label bullets (`§19`), and trailing dash puffery (`§8`/`§16`). Preserved YAML frontmatter, code block, CLI flags, file path, and relative link target verbatim.
 
 *(Note: in `Natural STE`, the two commands could stay as a short bullet list if readers scan them separately.)*
 
@@ -165,9 +165,9 @@ cache-cli clear --prefix assets/ --dry-run
 > I hope this helps! An error was made on our end and you were charged twice. Your patience is greatly appreciated. A refund was issued today, and it may take three business days to appear.
 
 **After**
-> Sorry, we charged you twice. Thanks for catching it and letting us know. We issued a refund today; it may take three business days to appear.
+> Sorry, we charged you twice, and thanks for your patience. We issued a refund today; it may take three business days to appear.
 
-*Why:* Drops chatbot residue (`I hope this helps!`), names the actor in active voice (`we charged`, `we issued`), keeps the genuine apology and uncertainty (`may take three business days`), and avoids fabricated excuses.
+*Why:* Drops chatbot residue (`I hope this helps!`), names the actor in active voice (`we charged`, `we issued`), keeps the genuine apology, thank-you, and uncertainty (`may take three business days`), and avoids fabricated excuses or unstated details.
 
 ### 6b. Thread reply — lead with the answer
 

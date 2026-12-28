@@ -21,7 +21,7 @@ Strict STE applies hard 20-word (procedure) and 25-word (descriptive) targets, a
 - `Result:` The config file does not load.
 - `Severity:` medium
 - `Cause:` The path `conf/app.json` does not exist.
-- `Action:` Create `conf/app.json` from the default template.
+- `Action:` Create `conf/app.json`.
 
 ### Why it changed
 
@@ -75,16 +75,16 @@ WARNING: Step 3 deletes all rows in the staging database permanently. Confirm th
    - `Result:` The checkout API returns HTTP 500 on all payment requests.
    - `Severity:` high
    - `Cause:` Unknown (logs not yet inspected).
-   - `Action:` Roll back the latest checkout deployment.
+   - `Action:` Inspect the checkout API logs to find the cause.
 2. Invoice PDF footer
    - `Result:` The invoice PDF footer shows the wrong copyright year.
    - `Severity:` medium
    - `Cause:` The footer template uses a hard-coded year.
    - `Action:` Replace the hard-coded year with the current year value.
 3. Queue job loss risk (conditional)
-   - `Result:` Queue jobs drop if both preconditions occur: the primary region goes offline and Redis reaches full memory.
+   - `Result:` Queue jobs drop if both preconditions occur: a region goes offline and Redis reaches full memory.
    - `Severity:` medium
-   - `Action:` Add a memory alert at 80% Redis capacity.
+   - `Action:` Add a Redis memory alert before capacity is full.
 4. Retry helper cleanup
    - `Result:` The retry helper duplicates backoff logic across two files.
    - `Severity:` low
@@ -119,7 +119,7 @@ Question: Must the schema keep the `user_role_v1` column for one more release?
 
 - Leads with the key status (`two decisions before execution`) and removes filler (`mostly looks ready`, `I was wondering`, `Let me know what you think!`).
 - Places each question on its own line with the literal `Question:` prefix so a busy supervisor spots every blocker immediately.
-- Note: **Scope this prefix strictly to Strict STE and agent-to-user blockers.** Do not inject `Question:` inside rewritten essays, customer emails, or Natural STE prose.
+- Note: **Scope this prefix strictly to Strict STE only** (for agent-to-user blockers). Do not inject `Question:` inside rewritten essays, customer emails, or Natural STE prose.
 
 ---
 
@@ -145,9 +145,9 @@ The test suite failed because `scripts/validate.py` rejected the flag value.
 python3 scripts/validate.py --strict-mode=yes --allow-legacy="don't warn"
 ```
 
-The command returned this error: "don't pass boolean strings; use --strict-mode instead". The `--strict-mode` flag does not accept `=yes`.
+The command returned this error: "don't pass boolean strings; use --strict-mode instead". The `--strict-mode` flag no longer accepts `=yes`.
 
 ### Why it changed
 
-- Removes filler (`Sure, I'd be happy to help`, `Basically, it looks like`) and replaces contractions in surrounding prose (`couldn't` -> `rejected`, `doesn't` -> `does not`).
+- Removes filler (`Sure, I'd be happy to help`, `Basically, it looks like`) and replaces contractions in surrounding prose (`couldn't` -> `rejected`, `doesn't ... anymore` -> `no longer`).
 - Leaves the fenced `bash` command, `--allow-legacy="don't warn"`, inline flag tokens, and the direct quote `"don't pass boolean strings; use --strict-mode instead"` character-for-character untouched, including the contraction `don't` inside both.

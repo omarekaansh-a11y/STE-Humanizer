@@ -2,7 +2,7 @@
 
 Executable checklist to run before merging changes to `.agents/skills/ste-humanizer/`, synced mirrors, installers, documentation, or evaluation tooling.
 
-All automated commands use Bash and Python 3 standard library only (zero external runtime dependencies). Run commands from the repository root (`/home/antigravity/STE-Humanizer`).
+All automated commands use Bash and Python 3 standard library only (zero external runtime dependencies). Run commands from the repository root.
 
 ## Automated & Structural Regression Checklist
 
@@ -20,6 +20,7 @@ All automated commands use Bash and Python 3 standard library only (zero externa
 | `REG-10` | Direct-quote verbatim preservation guardrail & checker | `python3 -c 'from pathlib import Path; s=Path(".agents/skills/ste-humanizer/SKILL.md").read_text(); assert "direct quotes verbatim" in s.lower() or "direct quotations" in s.lower(); print("PASS REG-10")' && python3 tests/check_outputs.py --input-text 'Note: “Let that sink in — twice.” Vote: 7–2.' --output-text 'Note: “Let that sink in — twice.” Vote: 7–2.' --json \| python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["quote_preservation"]["all_quotes_preserved"] is True and d["numeric_preservation"]["all_numbers_preserved"] is True; print("PASS REG-10 checker")'` | Exit `0`; prints `PASS REG-10` and `PASS REG-10 checker`. Confirms curly quotes, em-dash inside quote, and en-dash range `7–2` survive verbatim checks. | [ ] |
 | `REG-11` | Zero leaked evaluation meta-words in organic user prompts | `python3 -c 'import re; from pathlib import Path; t=Path("tests/evaluation-cases.md").read_text(); prompts=re.findall(r"\*\*User Prompt:\*\*\s*(?:>\s*)?\"([^\"]+)\"", t); blocks=re.findall(r"### TC-[SNH]\d+[\s\S]*?(?=### TC-[SNH]\d+|\Z)", t); pat=re.compile(r"\b(eval|evals|evaluate|evaluation|rubric|benchmark|benchmarks|test|tests|testing|tested|grader|scorecard)\b", re.I); bad=[(m.group(0), p) for p in prompts if (m:=pat.search(p))]; assert len(blocks)==36, f"expected 36 cases, got {len(blocks)}"; assert not bad, f"leaked meta words: {bad}"; print(f"PASS REG-11 ({len(prompts)} quoted prompts checked, {len(blocks)} cases)")'` | Exit `0`; confirms 36 cases exist (`TC-S01`–`S12`, `TC-N01`–`N12`, `TC-H01`–`H12`) and zero leaked meta words appear inside user prompts. | [ ] |
 | `REG-12` | Clean git working tree / no stray state files | `test ! -e "$HOME/.asd-ste100/off" && echo "PASS REG-12 no global toggle" && git status --short` | Exit `0`; confirms no `~/.asd-ste100/off` file was created by repo scripts/checks and only intended files are modified. | [ ] |
+| `REG-13` | Intermediate-parent symlink traversal rejection (`M1`/`M2`) | `( TMP="$(mktemp -d)" && trap 'rm -rf -- "$TMP"' EXIT && mkdir -p "$TMP/victim/ste-humanizer" "$TMP/proj/.claude" "$TMP/fake/.agents/skills/ste-humanizer" "$TMP/fake/.claude" && echo "KEEP" > "$TMP/victim/ste-humanizer/keep.txt" && echo "x" > "$TMP/fake/.agents/skills/ste-humanizer/SKILL.md" && ln -s "$TMP/victim" "$TMP/proj/.claude/skills" && ln -s "$TMP/victim" "$TMP/fake/.claude/skills" && ! bash scripts/install.sh --platform claude --scope project --target "$TMP/proj" --uninstall --yes && ! bash scripts/install.sh --platform claude --scope project --target "$TMP/proj" --update --yes && test -f "$TMP/victim/ste-humanizer/keep.txt" && ! python3 -B scripts/sync-platforms.py --root "$TMP/fake" && test ! -e "$TMP/victim/ste-humanizer/SKILL.md" && echo "PASS REG-13" )` | Exit `0`; prints `PASS REG-13`. Both `install.sh` (`--uninstall` and `--update`) and `sync-platforms.py` exit non-zero on symlinked `.claude/skills` without deleting or writing files outside `--target`/`--root`. | [ ] |
 
 ## Behavioral Regression Cases (Run on Any Prompt/Rule Change)
 
@@ -39,7 +40,7 @@ Whenever modifying `SKILL.md`, `references/mode-selection.md`, `references/asd-s
 
 ## Failure Triage Protocol
 
-1. **Structural failure (`REG-01`–`REG-12`):** Stop before running model evaluations. Fix the failing file, re-run `python3 scripts/sync-platforms.py` if canonical files changed, and re-run the failed command until exit `0`.
+1. **Structural failure (`REG-01`–`REG-13`):** Stop before running model evaluations. Fix the failing file, re-run `python3 scripts/sync-platforms.py` if canonical files changed, and re-run the failed command until exit `0`.
 2. **Behavioral failure:** Save the exact failing model ID, prompt, input, raw output, and `check_outputs.py --json` report. Repeat with one rephrased prompt to confirm it is systematic before adding any rule.
 3. **Zero fake passes:** Never mark a check `[x]` based on inspection alone; run the command and record actual exit status and key output line.
 4. **Update note:** Results from full 36-case blind runs belong in `tests/test-results.md` (not inside this checklist).

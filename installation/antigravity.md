@@ -127,7 +127,7 @@ Windows PowerShell:
 .\scripts\install.ps1 -Platform antigravity -Scope user
 ```
 
-Verified script behavior and options:
+Verified script behavior and options (`install.sh` executed on the Linux build VM; `install.ps1` statically audited only because `pwsh` is absent on the build VM):
 
 - `--platform codex --scope user` installs to `~/.agents/skills/ste-humanizer/` if you want the cross-tool global path shared with Codex.
 - `--platform antigravity --scope project` inside the `STE-Humanizer` repo itself detects the canonical directory and skips overwriting it.
@@ -334,7 +334,7 @@ In the Antigravity App, rules and agent skills (pure Markdown) **do** load witho
 - **Build VM limitations observed on `2026-12-26`:**
   - `agy`, `antigravity`, and `gemini` CLI binaries are **not** installed on the build VM, so `/skills`, `/skills reload`, and `agy plugin validate` could not be executed.
   - This environment's `list_skills` tool timed out with `context deadline exceeded`, so live `/` menu resolution could not be verified automatically.
-  - `~/.gemini/config/`, `~/.gemini/antigravity/`, and `~/.agents/` do not exist on the build VM. The build VM stores 58 preinstalled skills under `/home/antigravity/.gemini/skills/` with `.skills-sync-manifest.json` (56 of 58 include `disable-model-invocation: true`; 1 of 58 exceeds `24,000` bytes and `500` lines).
+  - `~/.gemini/config/`, `~/.gemini/antigravity/`, and `~/.agents/` do not exist on the build VM. The build VM stores 58 preinstalled skills under `~/.gemini/skills/` with `~/.gemini/.skills-sync-manifest.json` in the parent directory (56 of 58 include `disable-model-invocation: true`; 1 of 58 exceeds `24,000` bytes and `500` lines).
 - **Documented behavior (`Specification verified`):** All discovery paths, precedence rules, budgets, slash-command chaining, Remote Agents limits, and `agy` commands in this guide come from official Antigravity documentation retrieved on `2026-12-26` (see [antigravity-compatibility.md](../research/antigravity-compatibility.md)).
 
 ### Platform and Scope Limitations

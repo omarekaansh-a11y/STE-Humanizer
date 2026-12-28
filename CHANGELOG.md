@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [1.0.0] - 2026-12-26
 
-Initial public release of `ste-humanizer`, combining controlled technical clarity inspired by `JarrodAI/asd-ste100-plugin` with natural prose editing from `blader/humanizer` v5.0.2 in one portable Agent Skill.
+> **Release status:** Planned `v1.0.0` release candidate pending final Stage 7/8 release-gate sign-off (this entry is not proof of an already-published release).
+
+Initial public release candidate of `ste-humanizer`, combining controlled technical clarity inspired by `JarrodAI/asd-ste100-plugin` with natural prose editing from `blader/humanizer` v5.0.2 in one portable Agent Skill.
 
 ### Added
 
@@ -14,7 +16,7 @@ Initial public release of `ste-humanizer`, combining controlled technical clarit
   - `SKILL.md` (`1,184` words, `8,826` bytes, `90` lines): lean router with 4-key YAML frontmatter (`name`, `description`, `license`, `metadata`), 4-level trust boundary, verbatim 8-level priority hierarchy, 3-mode quick dispatch (`strict`, `natural` default, `humanized`), 124-word core editing guardrails, 130-word inline fallback ruleset, and 1-level-deep reference loading table.
   - `references/asd-ste100.md`: Issue 9 non-certification notice, 11-rule Shared STE Core, Strict STE delta (including scoped `Question:` prefix and `Result`/`Severity`/`Cause`/`Action` observations), and Natural STE delta.
   - `references/humanizer-patterns.md`: Part 1 core editing workflow (reader framing, `What to protect`, voice preservation, flat-writing guidance, 4-step edit loop with `SEC-08` override, `What to return` table) and Part 2 covering all 26 patterns across Categories A to F (preserving all 7 *weak alone* markers).
-  - `references/conflict-resolution.md`: verbatim 8-level priority hierarchy, tie-breaker matrix, `SEC-01` to `SEC-10` invariants, and 24 resolved conflicts (`CF-01` to `CF-24`).
+  - `references/conflict-resolution.md`: verbatim 8-level priority hierarchy, tie-breaker matrix, `SEC-08` no-fabrication rule (full `SEC-01`–`SEC-10` registry in `research/architecture.md`), and 24 resolved conflicts (`CF-01` to `CF-24`).
   - `references/mode-selection.md`: state machine, auto-classification rules, plain-prose override triggers across all 4 platforms, legacy `asd on`/`asd off` pause semantics held in conversation context only, and edge-case routing.
   - `references/source-traceability.md`: audit-only compact 143-row traceability table (`STE-01` to `STE-70`, `HUM-P01` to `HUM-P26`, `HUM-W01` to `HUM-W47`) with per-source coverage metrics and hardened `score_source()` allowlist validation.
   - `examples/strict-ste.md`, `examples/natural-ste.md`, and `examples/humanized-writing.md`: mode-scoped before/after calibration examples.
@@ -62,7 +64,7 @@ Initial public release of `ste-humanizer`, combining controlled technical clarit
 ### Known Limitations
 
 - Not officially endorsed, affiliated with, or certified against ASD-STE100 Issue 9 (EU Trade Mark No. `017966390`).
-- Does not include the proprietary ~900-word ASD-STE100 Part 2 controlled dictionary.
+- Does not include the ~900-word ASD-STE100 Part 2 controlled dictionary (available from ASD as a free copyrighted PDF).
 - Live runtime execution on `codex`, `claude`, `cursor`/`grok`, and `agy` was not tested on the build VM because those binaries are absent; all four remain `Specification verified`.
 - Stage 7 blind 36-case evaluation results (`tests/test-results.md`) are pending execution.
 - English prose only; does not claim or guarantee AI-detector evasion.

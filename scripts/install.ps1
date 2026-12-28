@@ -94,10 +94,10 @@ $CanonicalSrc = Join-Path (Join-Path (Join-Path $RepoRoot ".agents") "skills") $
 
 if ($Scope -eq "project") {
     if ([string]::IsNullOrWhiteSpace($Target)) {
-        $BaseDir = (Get-Location).ProviderPath
+        $BaseDir = (Resolve-Path -LiteralPath (Get-Location).ProviderPath).Path.TrimEnd('\', '/')
     }
     elseif (Test-Path -LiteralPath $Target) {
-        $BaseDir = (Resolve-Path -LiteralPath $Target).Path
+        $BaseDir = (Resolve-Path -LiteralPath $Target).Path.TrimEnd('\', '/')
     }
     elseif ($DryRun) {
         $BaseDir = $Target.TrimEnd('\', '/')
@@ -116,15 +116,54 @@ else {
         Write-Error "Unable to determine user home directory."
         exit 1
     }
+    if (Test-Path -LiteralPath $BaseDir) {
+        $BaseDir = (Resolve-Path -LiteralPath $BaseDir).Path.TrimEnd('\', '/')
+    }
+    else {
+        $BaseDir = $BaseDir.TrimEnd('\', '/')
+    }
 }
 
 function Test-IsReparsePoint {
     param([Parameter(Mandatory = $true)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path)) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($null -eq $item) {
         return $false
     }
-    $item = Get-Item -LiteralPath $Path -Force
     return [bool]($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
+}
+
+function Assert-NoPathReparsePoints {
+    param(
+        [Parameter(Mandatory = $true)][string]$BasePath,
+        [Parameter(Mandatory = $true)][string]$TargetPath
+    )
+    $sep = [System.IO.Path]::DirectorySeparatorChar
+    $baseFull = [System.IO.Path]::GetFullPath($BasePath).TrimEnd('\', '/')
+    if ([string]::IsNullOrEmpty($baseFull)) {
+        $baseFull = [string]$sep
+    }
+    $targetFull = [System.IO.Path]::GetFullPath($TargetPath).TrimEnd('\', '/')
+    $prefix = if ($baseFull.EndsWith([string]$sep)) { $baseFull } else { $baseFull + $sep }
+    $isWin = [System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT
+    $cmp = if ($isWin) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+    if (-not $targetFull.StartsWith($prefix, $cmp)) {
+        throw "Destination escapes base root ($baseFull): $TargetPath"
+    }
+    $rel = $targetFull.Substring($prefix.Length)
+    $cur = $baseFull
+    foreach ($seg in ($rel -split '[\\/]+')) {
+        if ([string]::IsNullOrEmpty($seg) -or $seg -eq ".") {
+            continue
+        }
+        if ($seg -eq "..") {
+            throw "Refusing parent traversal in destination path: $TargetPath"
+        }
+        $cur = Join-Path $cur $seg
+        if (Test-IsReparsePoint -Path $cur) {
+            throw "Refusing to follow symlink/junction path component: $cur"
+        }
+    }
 }
 
 function Assert-NoSymlinks {
@@ -226,8 +265,11 @@ else {
     }
 }
 
+foreach ($dest in $Dests) {
+    Assert-NoPathReparsePoints -BasePath $BaseDir -TargetPath $dest
+}
+
 $CanonFull = [System.IO.Path]::GetFullPath($CanonicalSrc).TrimEnd('\', '/')
-$Timestamp = [DateTime]::UtcNow.ToString("yyyyMMddTHHmmssZ")
 
 if ($Uninstall) {
     foreach ($dest in $Dests) {
@@ -262,6 +304,7 @@ if ($Uninstall) {
 }
 
 # Validate canonical source before installing/updating.
+Assert-NoPathReparsePoints -BasePath $RepoRoot -TargetPath $CanonicalSrc
 if (-not (Test-Path -LiteralPath $CanonicalSrc -PathType Container)) {
     Write-Error "Canonical skill source directory not found: $CanonicalSrc"
     exit 1
@@ -273,7 +316,7 @@ if ([string]::IsNullOrEmpty($SrcManifest)) {
     exit 1
 }
 
-$BackupRoot = Join-Path (Join-Path ([System.IO.Path]::GetTempPath()) "ste-humanizer-backups") "$Timestamp-$PID"
+$BackupRoot = ""
 
 foreach ($dest in $Dests) {
     $destFull = [System.IO.Path]::GetFullPath($dest).TrimEnd('\', '/')
@@ -322,15 +365,47 @@ foreach ($dest in $Dests) {
         }
 
         $slug = ($dest -replace '[:\\/ ]+', '_').TrimStart('_')
-        $backupDir = Join-Path (Join-Path $BackupRoot $slug) $SkillName
         if ($DryRun) {
-            Write-Output "[DRY-RUN] Would back up existing $dest -> $backupDir"
+            $previewBackup = Join-Path (Join-Path (Join-Path ([System.IO.Path]::GetTempPath()) "ste-humanizer-backup.XXXXXXXX") $slug) $SkillName
+            Write-Output "[DRY-RUN] Would back up existing $dest -> $previewBackup"
             Write-Output "[DRY-RUN] Would replace $dest from $CanonicalSrc (regular file copies)"
             continue
         }
 
+        if ([string]::IsNullOrEmpty($BackupRoot)) {
+            $tempBase = [System.IO.Path]::GetTempPath()
+            $created = $false
+            for ($attempt = 0; $attempt -lt 16; $attempt++) {
+                $rand = [System.IO.Path]::GetRandomFileName().Replace(".", "")
+                $candidate = Join-Path $tempBase "ste-humanizer-backup.$rand"
+                if (Test-Path -LiteralPath $candidate) {
+                    continue
+                }
+                try {
+                    New-Item -ItemType Directory -Path $candidate -ErrorAction Stop | Out-Null
+                    $BackupRoot = $candidate
+                    $created = $true
+                    break
+                }
+                catch [System.IO.IOException] {
+                    continue
+                }
+            }
+            if (-not $created) {
+                Write-Error "Unable to create unique backup directory under $tempBase"
+                exit 1
+            }
+            if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT -and (Get-Command chmod -ErrorAction SilentlyContinue)) {
+                & chmod 700 -- $BackupRoot
+            }
+        }
+
+        $backupDir = Join-Path (Join-Path $BackupRoot $slug) $SkillName
         $backupParent = Split-Path -Path $backupDir -Parent
         New-Item -ItemType Directory -Path $backupParent -Force | Out-Null
+        if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT -and (Get-Command chmod -ErrorAction SilentlyContinue)) {
+            & chmod 700 -- $backupParent
+        }
         Copy-Item -LiteralPath $dest -Destination $backupDir -Recurse -Force
         Write-Output "Backup saved: $backupDir"
         Remove-Item -LiteralPath $dest -Recurse -Force

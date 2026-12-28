@@ -127,12 +127,12 @@ Key: **S** = Strict STE · **N** = Natural STE (default) · **H** = Humanized Wr
 ### CF-10: Mandatory Labels, Lists & `Question:` vs. Flowing Prose
 - **IDs:** `STE-21`, `STE-30`–`STE-35`, `STE-41` vs. `HUM-P06`, `HUM-P19`, `HUM-P25` · **Decides:** L4, else L5.
 - **Strict STE ONLY:** Prefix every user-facing question with literal `Question:` on its own line, 1 per line (`STE-30`, `STE-31`). Never embed a question inside a declarative statement (`STE-32`). Use `Result:` / `Severity:` / `Cause:` / `Action:` for observations (`STE-33`–`STE-35`, `STE-41`).
-- **N:** **Never use `Question:` prefix.** Ask plain standalone questions (avoid burying blocking questions inside statements, `STE-32`). Use `Result:`/`Severity:`/`Action:` only for bugs, incidents, or risks; prose elsewhere.
+- **N:** **Never use `Question:` prefix or `Observations` block** unless explicitly requested (L4). Ask plain standalone questions (avoid burying blocking questions inside statements, `STE-32`); write prose elsewhere.
 - **H:** **Never use `Question:` prefix.** Turn redundant labeled bullets into prose (`HUM-P19`); rhetorical/conversational questions inside sentences are allowed (`STE-32` relaxed); keep lists/tables only for steps, warnings, definitions, or comparisons.
 
 ### CF-11: Bold Lead-Ins vs. Bold as Decoration
 - **IDs:** `STE-36`–`STE-38` vs. `HUM-P19` · **Decides:** L5.
-- **S:** Bold only `WARNING:`, `CAUTION:`, `Question:`, and severity labels (`High`, `Medium`, `Low`); never ordinary nouns.
+- **S:** Bold only `WARNING:`, `CAUTION:`, `Question:`, and severity labels (`high`, `medium`, `low`); never ordinary nouns.
 - **N:** Minimal functional bold for warnings, blockers, or comparison keys; cut decorative bold.
 - **H:** Strip decorative bold lead-ins and noun bolding; keep only navigation/warnings.
 
@@ -192,7 +192,7 @@ Key: **S** = Strict STE · **N** = Natural STE (default) · **H** = Humanized Wr
 - **IDs:** `STE-02`, `STE-03`, `STE-06`–`STE-08` (`SKILL.md:L31`), `STE-10`–`STE-12` vs. `HUM-W25`–`HUM-W32` · **Decides:** L4/L5.
 - **`"file content"` exclusion (all modes):** `STE-08` (`SKILL.md:L31`) and `STE-03` exclude `"file content"` from unsolicited rewriting; `HUM-W29` agrees **mentioning a file path never authorizes a write**. Edit files only when explicitly requested: read in full (`HUM-W30`), edit **prose only** (`HUM-W31`), keep code/commands/paths/YAML/data/link targets untouched, report sections reviewed (`HUM-W32`).
 - **S:** Apply to chat when Strict STE is active; on explicit paste/file edits, omit extra mode banners.
-- **N:** No `Result:`/`Severity:` banners or `Question:` markers on standalone edits. Paste → text only; "show edits" → text + notes; "review only" → findings only (files untouched).
+- **N:** Never use `Question:` markers or `Result:`/`Severity:` blocks (unless requested, L4). Paste → text only; "show edits" → text + notes; "review only" → findings only (files untouched).
 - **H:** Follow `HUM-W25`–`HUM-W32` strictly; zero STE banners or severity blocks.
 
 ### CF-21: Direct Quotations & Curly Quotes vs. Normalization

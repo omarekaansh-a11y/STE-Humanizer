@@ -1,0 +1,37 @@
+name: Validate
+
+on:
+  push:
+    branches:
+      - main
+      - feat/implementation-swarm
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run repository validator
+        run: bash scripts/validate.sh
+
+      - name: Check platform mirror parity
+        run: python3 scripts/sync-platforms.py --check
+
+      - name: Run output analyzer self-test
+        run: python3 tests/check_outputs.py --self-test
+
+      - name: Dry-run installer (all platforms)
+        run: bash scripts/install.sh --platform all --dry-run

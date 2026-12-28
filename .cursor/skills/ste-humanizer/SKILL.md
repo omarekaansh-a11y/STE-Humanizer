@@ -82,7 +82,7 @@ Load only the files needed for the active task. Do not preload every reference f
 | --- | --- | --- |
 | [references/asd-ste100.md](references/asd-ste100.md) | `strict` mode, `natural` mode (default), or procedural/warning sections | Shared STE core, `strict` rules, `natural` deltas, `Question:`/`Observations` schemas, Issue 9 notice |
 | [references/humanizer-patterns.md](references/humanizer-patterns.md) | `humanized` mode, AI-pattern review, prose editing, or `What to return` lookup | Part 1: reader, protection, voice, 4-step workflow (`SEC-08`), return table. Part 2: all 26 patterns |
-| [references/conflict-resolution.md](references/conflict-resolution.md) | Rule collisions, hybrid documents, tie-breaking, or `SEC-01` to `SEC-10` details | Verbatim 8-level hierarchy, `CF-01` to `CF-22` matrix, guardrails |
+| [references/conflict-resolution.md](references/conflict-resolution.md) | Rule collisions, hybrid documents, tie-breaking, or `SEC-08` details | Verbatim 8-level hierarchy, `CF-01` to `CF-24`, `SEC-08`, and guardrails (full `SEC-01`–`SEC-10` in repo `research/architecture.md`) |
 | [references/mode-selection.md](references/mode-selection.md) | Ambiguous mode choice, negative triggers, override syntax, sticky/pause edge cases | Full state machine, 4-platform invocation syntax, announcement rules |
 | [references/source-traceability.md](references/source-traceability.md) | **AUDIT-ONLY**: provenance or coverage audits | Do NOT load on routine writing, editing, or review tasks |
 | [examples/strict-ste.md](examples/strict-ste.md) | On demand when calibrating `strict` procedures, warnings, or observations | Before/after calibration samples only |
