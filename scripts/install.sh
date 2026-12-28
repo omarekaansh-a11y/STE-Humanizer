@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SKILL_NAME="ste-humanizer"
 CANONICAL_SRC="${REPO_ROOT}/.agents/skills/${SKILL_NAME}"
@@ -145,7 +145,7 @@ compute_sha256() {
   elif command -v shasum >/dev/null 2>&1; then
     shasum -a 256 -- "${file}" | awk '{print $1}'
   elif command -v openssl >/dev/null 2>&1; then
-    openssl dgst -sha256 "${file}" | awk '{print $NF}'
+    openssl dgst -sha256 -- "${file}" | awk '{print $NF}'
   else
     echo "ERROR: No SHA-256 tool found (sha256sum, shasum, or openssl)." >&2
     return 1

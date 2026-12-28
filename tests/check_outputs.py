@@ -297,7 +297,10 @@ def split_sentences_from_line(line: str) -> list[str]:
     if not cleaned:
         return []
     protected = _protect_abbreviations(cleaned)
-    raw_parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'\u201c\u2018`(])", protected)
+    raw_parts = re.split(
+        r"(?<=[.!?][\"'\u201d\u2019)])\s+(?=[A-Z0-9\"'\u201c\u2018`(])|(?<=[.!?])\s+(?=[A-Z0-9\"'\u201c\u2018`(])",
+        protected,
+    )
     sentences = []
     for part in raw_parts:
         restored = _restore_abbreviations(part).strip()
@@ -807,6 +810,12 @@ def run_self_test() -> int:
     long_desc = " ".join(["word"] * 28) + "."
     r12 = analyze(long_desc)
     assert_eq("r12.pct_desc_le_25", r12["pct_descriptive_sentences_le_25"], 0.0)
+
+    # 13. Sentence splitting after closing quotes following terminal punctuation
+    q_split = split_sentences_from_line('She said, \u201cLeave it alone.\u201d The team agreed.')
+    assert_eq("r13.curly_quote_split", len(q_split), 2)
+    q_split2 = split_sentences_from_line('He replied, "Hold off." We waited.')
+    assert_eq("r13.straight_quote_split", len(q_split2), 2)
 
     print(f"SELF-TEST PASS ({checks_passed} assertions passed)")
     return 0
