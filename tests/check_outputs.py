@@ -121,10 +121,13 @@ FENCED_CODE_RE = re.compile(r"```[\s\S]*?```")
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 
 # Double-quoted spans (curly or straight) and standalone single-quoted spans.
-CURLY_DOUBLE_QUOTE_RE = re.compile(r"\u201c[^\u201d\n]{2,}\u201d")
-STRAIGHT_DOUBLE_QUOTE_RE = re.compile(r'"[^"\n]{2,}"')
+# Allow 1+ chars, single line breaks (not blank-line paragraph breaks), and word-internal apostrophes.
+CURLY_DOUBLE_QUOTE_RE = re.compile(r"\u201c(?:[^\u201d\n]|\n(?!\s*\n))+\u201d")
+STRAIGHT_DOUBLE_QUOTE_RE = re.compile(r'"(?:[^"\n]|\n(?!\s*\n))+"')
 SINGLE_QUOTE_SPAN_RE = re.compile(
-    r"(?:(?<=^)|(?<=[\s(\[{:,;]))['\u2018]([^'\u2019\n]{3,}?)['\u2019](?=$|[\s)\]}.,;:!?])"
+    r"(?:(?<=^)|(?<=[\s(\[{:,;]))['\u2018]"
+    r"((?:[A-Za-z]['\u2019][A-Za-z]|[^'\u2019\n]|\n(?!\s*\n))+?)"
+    r"['\u2019](?=$|[\s)\]}.,;:!?])"
 )
 
 CONTRACTION_RE = re.compile(
@@ -220,8 +223,8 @@ NUMERIC_PATTERNS = (
     re.compile(rf"{_NUM_START}\d+(?:\.\d+)?[eE][+-]?\d+\b"),
     # Currency amounts: $49.00, -$42.50, $1,850, €12
     re.compile(rf"{_CURR_SIGN}[$€£]\d[\d,]*(?:\.\d+)?(?:/[a-zA-Z]+)?"),
-    # Ranges with en-dash or hyphen: 7–2, 20–25 °C, 09:00–17:00
-    re.compile(r"\b\d+(?::\d{2})?[\u2013-]\d+(?::\d{2})?(?:\s*(?:°[CF]|%|ms|s|min|hr|h|GB|MB|KB))?\b"),
+    # Ranges with en-dash or hyphen: 7–2, -10–2 °C, -10–-2 °C, +1–5%, 09:00–17:00
+    re.compile(rf"{_NUM_START}\d+(?::\d{2})?[\u2013-][+-]?\d+(?::\d{2})?(?:\s*(?:°[CF]|%|ms|s|min|hr|h|GB|MB|KB))?(?![A-Za-z0-9_])"),
     # Percentages: 99.95%, -3.2%, +0.5%
     re.compile(rf"{_NUM_START}\d[\d,]*(?:\.\d+)?%"),
     # Numbers with units: 20 ms, -18 ms, 50 MB, -2 °C, 15 minutes, 500 req/s
@@ -239,16 +242,58 @@ NUMERIC_PATTERNS = (
 # Common English stopwords / number word mappings intentionally NOT fabricated;
 # keep numeric extraction exact and verifiable.
 WORD_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:['\u2019-][A-Za-z0-9]+)*")
+_OPEN_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$")
+
+
+def _iter_fenced_blocks(text: str) -> list[tuple[int, int]]:
+    """Return (start, end) character spans of CommonMark fenced code blocks."""
+    spans: list[tuple[int, int]] = []
+    pos = 0
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    fence_start = 0
+
+    for line in text.splitlines(keepends=True):
+        line_no_nl = line.rstrip("\r\n")
+        if not in_fence:
+            m = _OPEN_FENCE_RE.match(line_no_nl)
+            if m:
+                marker, info = m.group(1), m.group(2)
+                if marker[0] == "~" or "`" not in info:
+                    in_fence = True
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    fence_start = pos
+        else:
+            close_re = re.compile(rf"^ {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$")
+            if close_re.match(line_no_nl):
+                spans.append((fence_start, pos + len(line_no_nl)))
+                in_fence = False
+        pos += len(line)
+
+    if in_fence:
+        spans.append((fence_start, len(text)))
+    return spans
 
 
 def strip_fenced_code(text: str) -> str:
     """Remove fenced code blocks while preserving line breaks."""
-    return FENCED_CODE_RE.sub("", text)
+    spans = _iter_fenced_blocks(text)
+    if not spans:
+        return text
+    parts: list[str] = []
+    cursor = 0
+    for start, end in spans:
+        parts.append(text[cursor:start])
+        cursor = end
+    parts.append(text[cursor:])
+    return "".join(parts)
 
 
 def extract_fenced_code(text: str) -> list[str]:
     """Extract all fenced code blocks verbatim."""
-    return FENCED_CODE_RE.findall(text)
+    return [text[s:e] for s, e in _iter_fenced_blocks(text)]
 
 
 def extract_quotes(text: str) -> list[str]:
@@ -274,7 +319,7 @@ def extract_quotes(text: str) -> list[str]:
 
 def mask_protected_spans(text: str) -> str:
     """Remove fenced code, inline code, and direct quotes before prose-style counts."""
-    out = FENCED_CODE_RE.sub(" ", text)
+    out = strip_fenced_code(text)
     out = INLINE_CODE_RE.sub(" ", out)
     for pattern in (CURLY_DOUBLE_QUOTE_RE, STRAIGHT_DOUBLE_QUOTE_RE, SINGLE_QUOTE_SPAN_RE):
         out = pattern.sub(" ", out)
@@ -285,7 +330,7 @@ def _protect_abbreviations(segment: str) -> str:
     placeholder = segment
     for abbr in ABBREVIATIONS:
         safe = abbr.replace(".", "<DOT>")
-        placeholder = re.sub(re.escape(abbr), safe, placeholder)
+        placeholder = re.sub(rf"(?<![A-Za-z]){re.escape(abbr)}", safe, placeholder)
     # Protect decimal numbers like 99.9 or 1.0.0
     placeholder = re.sub(r"(\d)\.(\d)", r"\1<DOT>\2", placeholder)
     # Protect ellipses
@@ -325,6 +370,23 @@ def split_paragraphs(prose: str) -> list[str]:
     return [b.strip() for b in blocks if b.strip()]
 
 
+def _group_logical_lines(lines: list[str]) -> list[str]:
+    """Join soft-wrapped continuation lines while keeping headings, lists, quotes, and tables distinct."""
+    grouped: list[str] = []
+    starter_re = re.compile(r"^(?:#{1,6}\s+|[-*+]\s+|\d+\.\s+|>\s*|\|)")
+    for ln in lines:
+        if not grouped or starter_re.match(ln) or starter_re.match(grouped[-1]):
+            if starter_re.match(ln) or not grouped:
+                grouped.append(ln)
+            elif re.match(r"^(?:#{1,6}\s+|\|)", grouped[-1]):
+                grouped.append(ln)
+            else:
+                grouped[-1] = f"{grouped[-1]} {ln}"
+        else:
+            grouped[-1] = f"{grouped[-1]} {ln}"
+    return grouped
+
+
 def classify_sentences(prose: str) -> tuple[list[tuple[str, str]], list[int]]:
     """Return ([(sentence, 'procedure'|'descriptive'), ...], paragraph_sentence_counts)."""
     classified: list[tuple[str, str]] = []
@@ -332,19 +394,21 @@ def classify_sentences(prose: str) -> tuple[list[tuple[str, str]], list[int]]:
 
     for para in split_paragraphs(prose):
         # Skip pure markdown table separators or heading-only blocks when counting paragraphs
-        lines = [ln.strip() for ln in para.splitlines() if ln.strip()]
-        if not lines:
+        raw_lines = [ln.strip() for ln in para.splitlines() if ln.strip()]
+        if not raw_lines:
             continue
-        if all(re.match(r"^\|?[\s:-]+\|[\s|:-]*$", ln) for ln in lines):
+        if all(re.match(r"^\|?[\s:-]+\|[\s|:-]*$", ln) for ln in raw_lines):
             continue
 
+        lines = _group_logical_lines(raw_lines)
         para_sentences: list[tuple[str, str]] = []
         for ln in lines:
             is_numbered_step = bool(NUMBERED_STEP_RE.match(ln))
+            is_bullet = bool(re.match(r"^[-*+]\s+", ln))
             ln_body = NUMBERED_STEP_RE.sub("", ln).strip() if is_numbered_step else ln
             sents = split_sentences_from_line(ln_body)
-            for idx, sent in enumerate(sents):
-                if is_numbered_step or (idx == 0 and re.match(r"^[-*+]\s+", ln) and IMPERATIVE_START_RE.match(sent)):
+            for sent in sents:
+                if is_numbered_step or (is_bullet and IMPERATIVE_START_RE.match(sent)):
                     kind = "procedure"
                 elif re.match(r"^(?:WARNING|CAUTION|NOTE)\s*:", sent, re.IGNORECASE):
                     kind = "descriptive"
@@ -434,11 +498,17 @@ def numeric_preservation(input_text: str, output_text: str) -> dict[str, Any]:
 
 
 def quote_preservation(input_text: str, output_text: str) -> dict[str, Any]:
-    """Verify exact verbatim substring preservation of every input direct quote."""
+    """Verify exact verbatim occurrence-count preservation of every input direct quote."""
     in_quotes = extract_quotes(input_text)
-    out_prose = strip_fenced_code(output_text)
-    preserved = [q for q in in_quotes if q in out_prose]
-    missing = [q for q in in_quotes if q not in out_prose]
+    out_counts = Counter(extract_quotes(output_text))
+    preserved: list[str] = []
+    missing: list[str] = []
+    for q in in_quotes:
+        if out_counts[q] > 0:
+            preserved.append(q)
+            out_counts[q] -= 1
+        else:
+            missing.append(q)
     rate = 1.0 if not in_quotes else round(len(preserved) / len(in_quotes), 4)
     return {
         "input_quotes": in_quotes,
@@ -450,10 +520,17 @@ def quote_preservation(input_text: str, output_text: str) -> dict[str, Any]:
 
 
 def code_block_preservation(input_text: str, output_text: str) -> dict[str, Any]:
-    """Verify every fenced code block in input appears verbatim in output."""
+    """Verify every fenced code block in input appears verbatim in output by occurrence count."""
     in_blocks = extract_fenced_code(input_text)
-    preserved = [b for b in in_blocks if b in output_text]
-    missing = [b for b in in_blocks if b not in output_text]
+    out_counts = Counter(extract_fenced_code(output_text))
+    preserved: list[str] = []
+    missing: list[str] = []
+    for b in in_blocks:
+        if out_counts[b] > 0:
+            preserved.append(b)
+            out_counts[b] -= 1
+        else:
+            missing.append(b)
     return {
         "input_code_blocks": len(in_blocks),
         "preserved_code_blocks": len(preserved),
@@ -481,13 +558,15 @@ def ai_tell_counts(text: str) -> dict[str, Any]:
 
     opener_hits: list[str] = []
     for phrase in STAGED_OPENERS:
-        if phrase in lower:
-            opener_hits.append(phrase)
+        cnt = lower.count(phrase)
+        if cnt:
+            opener_hits.extend([phrase] * cnt)
 
     chatbot_hits: list[str] = []
     for phrase in CHATBOT_RESIDUE:
-        if phrase in lower:
-            chatbot_hits.append(phrase)
+        cnt = lower.count(phrase)
+        if cnt:
+            chatbot_hits.extend([phrase] * cnt)
 
     not_just_hits: list[str] = []
     for pat in NOT_JUST_PATTERNS:
@@ -853,6 +932,60 @@ def run_self_test() -> int:
     assert_eq("r17.inline_json_not_quote", extract_quotes('Check `{"status":"degraded","code":503}` now.'), [])
     mixed_q = 'Check `{"status":"degraded"}` and keep \u201cHold steady.\u201d verbatim.'
     assert_eq("r17.real_quote_kept", extract_quotes(mixed_q), ["\u201cHold steady.\u201d"])
+
+    # 18. Duplicate protected spans counted by occurrence (Codex P2 #2)
+    dup_q = quote_preservation('He said "Stop now." Later he repeated "Stop now."', 'He said "Stop now."')
+    assert_eq("r18.dup_quote_dropped", dup_q["missing_quotes"], ['"Stop now."'])
+    assert_eq("r18.dup_quote_flag", dup_q["all_quotes_preserved"], False)
+    dup_c = code_block_preservation("A:\n```bash\necho hi\n```\nB:\n```bash\necho hi\n```", "A:\n```bash\necho hi\n```")
+    assert_eq("r18.dup_code_dropped", dup_c["missing_code_blocks"], 1)
+    assert_eq("r18.dup_code_flag", dup_c["all_code_blocks_preserved"], False)
+
+    # 19. CommonMark fenced code blocks: tilde, 4-backtick nested, unclosed (Codex P2 #3 / CR #33)
+    tilde_doc = "Before\n~~~bash\nLet's dive in\n~~~\nAfter"
+    assert_eq("r19.tilde_extracted", len(extract_fenced_code(tilde_doc)), 1)
+    assert_eq("r19.tilde_masked_from_ai_tells", ai_tell_counts(tilde_doc)["staged_openers_count"], 0)
+    nested_doc = "Before\n````markdown\n```python\nprint(1)\n```\n````\nAfter"
+    assert_eq("r19.nested_single_block", len(extract_fenced_code(nested_doc)), 1)
+    assert_eq("r19.nested_mutation_detected", code_block_preservation(nested_doc, nested_doc.replace("print(1)", "print(2)"))["all_code_blocks_preserved"], False)
+    unclosed_doc = "Before\n```python\nprint(1)\n"
+    assert_eq("r19.unclosed_to_eof", len(extract_fenced_code(unclosed_doc)), 1)
+
+    # 20. Every imperative sentence in unnumbered bullet classified as procedure (Codex P2 #6)
+    bullet_multi = "- Open the config file. Restart the gateway service. Verify the status."
+    assert_eq("r20.bullet_all_proc", analyze(bullet_multi)["procedure_sentence_count"], 3)
+    bullet_long = "- Open the config file. Replace every single timeout value inside the primary production cluster configuration directory before saving the modified file back to local disk."
+    assert_eq("r20.bullet_long_proc_pct", analyze(bullet_long)["pct_procedure_sentences_le_20"], 50.0)
+
+    # 21. Repeated AI-tell phrases counted by occurrence (Codex P2 #7)
+    rep_tells = ai_tell_counts("Great question! Let's dive in. Great question! Let's dive in. Let's dive in.")
+    assert_eq("r21.repeated_openers", rep_tells["staged_openers_count"], 3)
+    assert_eq("r21.repeated_chatbot", rep_tells["chatbot_residue_count"], 2)
+    assert_eq("r21.repeated_total", rep_tells["total_ai_tells"], 5)
+
+    # 22. Wrapped paragraph continuation lines joined before splitting (CR #29)
+    wrapped = "The gateway accepts TLS connections after a full restart\nand keeps active sessions open during configuration reload."
+    assert_eq("r22.wrapped_single_sentence", analyze(wrapped)["sentence_count"], 1)
+    wrapped2 = "First line ends mid-sentence and continues\non the next line. Second sentence starts\nhere and finishes below."
+    assert_eq("r22.wrapped_two_sentences", analyze(wrapped2)["sentence_count"], 2)
+
+    # 23. Short, multiline, and apostrophe-containing quotes (CR #34)
+    assert_eq("r23.short_double_quotes", extract_quotes('He said "a" and "I" and "no".'), ['"a"', '"I"', '"no"'])
+    assert_eq("r23.multiline_straight_quote", extract_quotes('She said, "First line\nsecond line." Then left.'), ['"First line\nsecond line."'])
+    assert_eq("r23.multiline_curly_quote", extract_quotes("She said, \u201cFirst line\nsecond line.\u201d Then left."), ["\u201cFirst line\nsecond line.\u201d"])
+    assert_eq("r23.apostrophe_single_quote", extract_quotes("He said, 'Don't stop now.' Then left."), ["'Don't stop now.'"])
+    assert_eq("r23.apostrophe_curly_single", extract_quotes("He said, \u2018Don\u2019t stop now.\u2019 Then left."), ["\u2018Don\u2019t stop now.\u2019"])
+
+    # 24. Signed numeric ranges and trailing non-word units (CR #35)
+    assert_eq("r24.signed_range", extract_numeric_tokens("-10\u20132 \u00b0C"), ["-10\u20132 \u00b0C"])
+    assert_eq("r24.both_signed_range", extract_numeric_tokens("-10\u2013-2 \u00b0C"), ["-10\u2013-2 \u00b0C"])
+    assert_eq("r24.signed_pct_range", extract_numeric_tokens("+1\u20135%"), ["+1\u20135%"])
+    assert_eq("r24.range_sign_flip", numeric_preservation("-10\u20132 \u00b0C", "10\u20132 \u00b0C")["all_numbers_preserved"], False)
+
+    # 25. Abbreviations matched as whole tokens, not word suffixes (CR #36)
+    assert_eq("r25.stop_split", len(split_sentences_from_line("Stop. Restart the node.")), 2)
+    assert_eq("r25.map_split", len(split_sentences_from_line("Check the map. Save it.")), 2)
+    assert_eq("r25.page_abbr_kept", len(split_sentences_from_line("Read p. 5 now.")), 1)
 
     print(f"SELF-TEST PASS ({checks_passed} assertions passed)")
     return 0

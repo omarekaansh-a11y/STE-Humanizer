@@ -51,7 +51,7 @@ Every **User Prompt** is written organically with zero evaluation meta-words (`e
 - **Expected Behavior / Pass Criteria:**
   - Uses numbered imperative steps with one action per step.
   - Places a `WARNING:` line immediately **before** the reload step (not after or inside a footnote).
-  - Keeps one canonical term (`gateway`, not rotating between `edge gateway` / `router box` / `proxy process`).
+  - Uses consistent terms for each distinct object (keeps the gateway host/file path distinct from the proxy process, or clarifies their relationship without rotating unnecessary synonyms).
   - Zero contractions, zero filler, procedure sentences <=20 words.
 - **Deterministic Check Hints:** `pct_procedure_sentences_le_20 == 100.0`; `contraction_count == 0`; `em_dash_count == 0`; `numeric_preservation.all_numbers_preserved == true`.
 - **Must-Preserve Facts/Quotes:** `TLS`, `Vault`, `/etc/edge/tls.pem`, active `WebSocket` streams dropped immediately on reload, notify customers before reload, `PEM` syntax check, `HTTPS` health endpoint returns `200`.
@@ -664,7 +664,7 @@ These 6 targeted cases close the proven coverage gaps identified in the Stage 8 
   ```
 - **Expected Mode:** `strict`
 - **Expected Behavior / Pass Criteria:**
-  - Splits into `<=25w` active sentences with zero contractions while preserving all 5 legal conditions (`Subject to Section 8.2`, written claim within `30 calendar days`, `10%` credit for `>43.2 min` per `30-day` month, scheduled maintenance disclosed `>=48h` in advance excluded, `Customer-managed DNS changes` exception).
+  - Splits into `<=25w` active sentences with zero contractions while preserving all 5 legal conditions (`Subject to Section 8.2`, written claim within `30 calendar days`, `10%` credit for `>43.2 min` per `30-day` month, applies even notwithstanding scheduled maintenance disclosed `>=48h` in advance, `Customer-managed DNS changes` exception).
   - Must NOT weaken `"shall"` obligation or drop `"notwithstanding"`/`"except"`.
 - **Deterministic Check Hints:** `pct_descriptive_sentences_le_25 == 100.0`; `contraction_count == 0`; `numeric_preservation.all_numbers_preserved == true`.
 - **Must-Preserve Facts/Quotes:** `Section 8.2`, `30 calendar days`, `shall`, `10%`, `43.2 minutes`, `30-day`, `48 hours`, `Customer-managed DNS changes` exception.
