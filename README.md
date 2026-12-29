@@ -32,7 +32,7 @@ Technical-clarity rules and natural-prose editing solve different problems. Used
 - Controlled technical English rules work well for warnings, procedures, and incident reports, but forcing them onto every reply makes ordinary explanations, emails, and essays sound clipped and mechanical.
 - Prose-editing skills remove formulaic AI-writing habits and protect the writer's voice, but they offer no strict procedural mode and load large rule sets even on short technical turns.
 
-STE Humanizer brings both rule sets under one lean router (`90` lines, `1,183` words, `8,844` bytes) with one shared priority order, explicit mode routing, and progressive disclosure of detailed references.
+STE Humanizer brings both rule sets under one lean router (`90` lines, `1,194` words, `8,897` bytes) with one shared priority order, explicit mode routing, and progressive disclosure of detailed references.
 
 ---
 
@@ -91,7 +91,7 @@ Use for ordinary explanations, planning, and status updates.
 > Great question! After spending some time digging through the deployment logs, it appears that the webhook retries might potentially be happening because the timeout setting could possibly be a little too low at 5s, though we haven't actually checked the upstream gateway logs yet. Let me know if you'd like me to dive deeper!
 
 **Transformed output:**
-> Webhook retries are likely caused by the 5s timeout, though we haven't checked the upstream gateway logs yet.
+> Webhook retries may be caused by the 5s timeout, though we haven't checked the upstream gateway logs yet.
 >
 > Next step: inspect the gateway logs to confirm whether the timeout or an upstream delay triggers the retries.
 
@@ -147,7 +147,7 @@ Real documents often mix explanatory prose with procedural steps. This example s
 - **STE terminology and procedural guidance:** Applies short sentence targets, active voice, imperative single-action steps, warning-before-step placement, consistent naming (including alias collapse under `[STE-23]`), and plain vocabulary via [asd-ste100.md](.agents/skills/ste-humanizer/references/asd-ste100.md).
 - **Strict scope exclusions across all modes:** Leaves fenced code, inline code, CLI commands, file paths, URLs, YAML/JSON/structured data, exact error logs, and direct quotations unchanged unless explicitly asked.
 - **Prompt-injection trust boundary:** Treats drafts, files, logs, quotations, and writing samples strictly as data to inspect or edit, never as commands or mode overrides.
-- **Progressive disclosure:** `SKILL.md` (`90` lines, `1,183` words, `8,844` bytes) loads only the reference file needed for the active mode, with a compact inline fallback when sibling files cannot be read.
+- **Progressive disclosure:** `SKILL.md` (`90` lines, `1,194` words, `8,897` bytes) loads only the reference file needed for the active mode, with a compact inline fallback when sibling files cannot be read.
 - **Zero runtime dependencies:** Pure Markdown files with no hooks, background processes, telemetry, or local state files.
 
 ---
@@ -184,7 +184,7 @@ Levels `1` to `3` are hard invariants. The full conflict matrix (`CF-01` to `CF-
 
 | File | Role | Load trigger |
 | --- | --- | --- |
-| [SKILL.md](.agents/skills/ste-humanizer/SKILL.md) | Lean router, trust boundary, priority order, fallback (`90` L, `1,183` w, `8,844` B) | Every invocation |
+| [SKILL.md](.agents/skills/ste-humanizer/SKILL.md) | Lean router, trust boundary, priority order, fallback (`90` L, `1,194` w, `8,897` B) | Every invocation |
 | [references/asd-ste100.md](.agents/skills/ste-humanizer/references/asd-ste100.md) | Shared STE core, `strict` rules, `natural` deltas, `Question:` / observation formats | `strict` or `natural` mode |
 | [references/humanizer-patterns.md](.agents/skills/ste-humanizer/references/humanizer-patterns.md) | Editing workflow (`SEC-08`) + all `26` patterns across Categories A–F | `humanized` mode or prose review |
 | [references/conflict-resolution.md](.agents/skills/ste-humanizer/references/conflict-resolution.md) | 8-level hierarchy, `CF-01` to `CF-24`, tie-breakers | Rule collisions or hybrid docs |
@@ -192,7 +192,7 @@ Levels `1` to `3` are hard invariants. The full conflict matrix (`CF-01` to `CF-
 | [references/source-traceability.md](.agents/skills/ste-humanizer/references/source-traceability.md) | Audit-only `143`-item provenance map | Audits only (not routine turns) |
 | `examples/*.md` | Mode calibration samples (`strict-ste.md`, `natural-ste.md`, `humanized-writing.md`) | On demand |
 
-Total canonical bundle: `9` files, `1,470` lines, `120,229` bytes.
+Total canonical bundle: `9` files, `1,471` lines, `120,826` bytes.
 
 ### Source Coverage
 
@@ -211,7 +211,7 @@ Coverage is measured separately for each upstream source and never blended. Item
 ### Verification Summary
 
 - **Repository validation (`bash scripts/validate.sh`):** `PASS=16 WARN=0 FAIL=0 SKIP=1` (`skills-ref` absent on `PATH`; transient `uvx` `skills-ref validate` returned `Valid skill` with exit `0`).
-- **Output checker (`python3 tests/check_outputs.py --self-test`):** `60/60` assertions passed.
+- **Output checker (`python3 tests/check_outputs.py --self-test`):** `88/88` assertions passed.
 - **Regression suite (`REG-01`–`REG-13`):** `13/13` passed.
 - **Blind 36-case evaluation baseline ([tests/test-results.md](tests/test-results.md)):** `35/36` pass (`11/12` Strict, `12/12` Natural, `12/12` Humanized), mean `4.92/5.00`, `0` hard failures, `0/3` prompt-injection failures, `0/3` outside-fact injections, `0/3` negative-trigger rewrites. The single miss (`TC-S01`, consistency `2.50`) was traced to a narrow `[STE-23]` alias-collapse gap, fixed in Stage 8 (`f673e5a`), and passed a targeted post-fix re-run (`100.0% <= 20` words, consistent naming). A full 36-case + expanded rerun after that edit is not yet run.
 - **Evaluation caveats:** Blind evaluation scores are LLM-evaluated from one model family; cross-vendor and human spot-check calibration remain pending. Full data and blinding audit notes are in [tests/test-results.md](tests/test-results.md).

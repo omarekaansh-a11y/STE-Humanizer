@@ -79,5 +79,5 @@ Isolated single-case re-run against the updated `.agents/skills/ste-humanizer/` 
 - **Tag stable `v1.0.0`?** **HOLD (do not tag yet).** Required external-host actions before promoting to stable `v1.0.0`:
   1. Run the host-side smoke tests in `installation/*.md` on actual target runtimes.
   2. Run `scripts/install.ps1` tests (including `P5-S2` inner junction/reparse cases) on Windows PowerShell 5.1 / 7+.
-  3. Optionally run the prepared 64-item cross-vendor/human calibration packet and full 42-case (`36` core + `EXP-S13`–`H13`) LLM pass.
+  3. Run the prepared 64-item cross-vendor/human calibration packet and full 42-case (`36` core + `EXP-S13`–`H13`) LLM pass before promoting to stable `v1.0.0` (waivable only for a pre-release).
   4. Review and decide whether to keep `L3` local paths in historical `research/*.md` docs or redact them in a separate cleanup commit.
