@@ -36,6 +36,26 @@ jobs:
       - name: Dry-run installer (all platforms)
         run: bash scripts/install.sh --platform all --dry-run
 
+      - name: Test Linux install.sh lifecycle
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          bash scripts/install.sh --platform claude --scope project --target "$tmp" --yes
+          dest="$tmp/.claude/skills/ste-humanizer"
+          test -f "$dest/LICENSE"
+          test -f "$dest/THIRD-PARTY-NOTICES.md"
+          test "$(find "$dest" -type f | wc -l | tr -d ' ')" -eq 11
+          bash scripts/install.sh --platform claude --scope project --target "$tmp" --yes | grep -q "Already up to date"
+          printf '\n# ci-edit\n' >> "$dest/SKILL.md"
+          out="$(bash scripts/install.sh --platform claude --scope project --target "$tmp" --update --yes)"
+          printf '%s\n' "$out" | grep -q "Backup saved:"
+          bak="$(printf '%s\n' "$out" | sed -n 's/^Backup saved: //p')"
+          if [[ -n "$bak" ]]; then rm -rf -- "$(dirname "$(dirname "$bak")")"; fi
+          bash scripts/install.sh --platform claude --scope project --target "$tmp" --uninstall --yes
+          test ! -e "$dest"
+          echo "PASS: install.sh lifecycle verified"
+
   validate-windows-installer:
     runs-on: windows-latest
     strategy:

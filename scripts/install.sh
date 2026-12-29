@@ -208,7 +208,7 @@ build_manifest() {
   local rel file hash
   (
     cd "${root}"
-    find . -type f | sort | while IFS= read -r rel; do
+    find . -type f | LC_ALL=C sort | while IFS= read -r rel; do
       rel="${rel#./}"
       hash="$(compute_sha256 "${rel}")"
       printf '%s  %s\n' "${hash}" "${rel}"
