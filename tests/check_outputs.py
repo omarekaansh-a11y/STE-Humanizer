@@ -201,29 +201,39 @@ MONTHS = (
     r"October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)"
 )
 
+# Match an optional leading +/- sign only when not preceded by a word char, +, or -
+# (so hyphenated IDs like db-replica-2 or double hyphens like --5 stay unsigned),
+# otherwise require a standard word boundary before the digit.
+_NUM_START = r"(?:(?<![A-Za-z0-9_+-])[+-](?=\d)|\b)"
+_CURR_SIGN = r"(?:(?<![A-Za-z0-9_+-])[+-])?"
+
 NUMERIC_PATTERNS = (
+    # ISO 8601 full timestamps: 2026-11-04T14:00:00Z, 2026-11-04T14:00:00+05:30
+    re.compile(r"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?\b"),
     # ISO dates: 2026-11-04
     re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
     # Month Day(, Year): April 30, 2026 / May 11 / Nov 4, 2026
     re.compile(rf"\b{MONTHS}\.?\s+\d{{1,2}}(?:,\s*\d{{4}})?\b", re.IGNORECASE),
     # 24h times with optional TZ: 14:00 UTC, 02:14 UTC, 09:00
     re.compile(r"\b\d{1,2}:\d{2}(?:\s*(?:UTC|GMT|EST|EDT|PST|PDT|IST|CET))?\b"),
-    # Currency amounts: $49.00, $1,850, €12
-    re.compile(r"[$€£]\d[\d,]*(?:\.\d+)?(?:/[a-zA-Z]+)?"),
+    # Scientific notation: 1e9, 1.2e-5, 3.14e+02, -1.2e-5
+    re.compile(rf"{_NUM_START}\d+(?:\.\d+)?[eE][+-]?\d+\b"),
+    # Currency amounts: $49.00, -$42.50, $1,850, €12
+    re.compile(rf"{_CURR_SIGN}[$€£]\d[\d,]*(?:\.\d+)?(?:/[a-zA-Z]+)?"),
     # Ranges with en-dash or hyphen: 7–2, 20–25 °C, 09:00–17:00
     re.compile(r"\b\d+(?::\d{2})?[\u2013-]\d+(?::\d{2})?(?:\s*(?:°[CF]|%|ms|s|min|hr|h|GB|MB|KB))?\b"),
-    # Percentages: 99.95%, 0.8%
-    re.compile(r"\b\d[\d,]*(?:\.\d+)?%"),
-    # Numbers with units: 20 ms, 50 MB, 15 minutes, 30 days, 48 hours, 2 GB, 500 req/s
+    # Percentages: 99.95%, -3.2%, +0.5%
+    re.compile(rf"{_NUM_START}\d[\d,]*(?:\.\d+)?%"),
+    # Numbers with units: 20 ms, -18 ms, 50 MB, -2 °C, 15 minutes, 500 req/s
     re.compile(
-        r"\b\d[\d,]*(?:\.\d+)?\s*"
+        rf"{_NUM_START}\d[\d,]*(?:\.\d+)?\s*"
         r"(?:req/s|ms|sec|seconds|second|min|minutes|minute|hrs|hr|hours|hour|"
         r"days|day|weeks|week|months|month|years|year|summers|summer|"
         r"GB|MB|KB|TB|GiB|MiB|KiB|Hz|kHz|MHz|GHz|°C|°F|px|em|s|m|km|cm|mm|kg|g|lb)\b",
         re.IGNORECASE,
     ),
-    # Standalone integers / decimals (skipping lone digits inside already matched spans)
-    re.compile(r"\b\d[\d,]*(?:\.\d+)?\b"),
+    # Standalone integers / decimals (including signed -1, +5, -10)
+    re.compile(rf"{_NUM_START}\d[\d,]*(?:\.\d+)?\b"),
 )
 
 # Common English stopwords / number word mappings intentionally NOT fabricated;
@@ -242,8 +252,8 @@ def extract_fenced_code(text: str) -> list[str]:
 
 
 def extract_quotes(text: str) -> list[str]:
-    """Extract direct quoted spans verbatim (outside fenced code blocks)."""
-    prose = strip_fenced_code(text)
+    """Extract direct quoted spans verbatim (outside fenced and inline code)."""
+    prose = INLINE_CODE_RE.sub(" ", strip_fenced_code(text))
     quotes: list[str] = []
     occupied: list[tuple[int, int]] = []
 
@@ -816,6 +826,33 @@ def run_self_test() -> int:
     assert_eq("r13.curly_quote_split", len(q_split), 2)
     q_split2 = split_sentences_from_line('He replied, "Hold off." We waited.')
     assert_eq("r13.straight_quote_split", len(q_split2), 2)
+
+    # 14. Signed numbers preserved (CO-01) while hyphenated IDs remain unsigned
+    assert_eq("r14.signed_currency_flip", numeric_preservation("-$42.50", "$42.50")["all_numbers_preserved"], False)
+    assert_eq("r14.signed_pct_flip", numeric_preservation("-3.2%", "3.2%")["all_numbers_preserved"], False)
+    assert_eq("r14.signed_unit_flip", numeric_preservation("-18 ms", "18 ms")["all_numbers_preserved"], False)
+    assert_eq("r14.plus_minus_flip", numeric_preservation("+0.5%", "-0.5%")["all_numbers_preserved"], False)
+    assert_eq("r14.signed_exit_code", numeric_preservation("Exit code was -1.", "Exit code was 1.")["all_numbers_preserved"], False)
+    assert_eq("r14.signed_temps", extract_numeric_tokens("-10 to -2 °C"), ["-10", "-2 °C"])
+    assert_eq("r14.hyphenated_id_unsigned", extract_numeric_tokens("Failover moved to db-replica-2."), ["2"])
+    assert_eq("r14.signed_exact_ok", numeric_preservation("Loss -$42.50, delta -3.2%, code -1.", "Loss -$42.50, delta -3.2%, code -1.")["all_numbers_preserved"], True)
+
+    # 15. Scientific notation extraction and exponent/sign sensitivity (CO-02)
+    assert_eq("r15.sci_extract", extract_numeric_tokens("Rates: 1e9, 1.2e-5, 3.14e+02, -1.2e-5."), ["1e9", "1.2e-5", "3.14e+02", "-1.2e-5"])
+    assert_eq("r15.sci_sign_flip", numeric_preservation("1.2e-5 and 3.14e+02", "1.2e+5 and 3.14e-02")["all_numbers_preserved"], False)
+    assert_eq("r15.sci_exp_change", numeric_preservation("1e9", "1e6")["all_numbers_preserved"], False)
+    assert_eq("r15.sci_exact_ok", numeric_preservation("Default 1.2e-5 per trace.", "Default is 1.2e-5 per trace.")["all_numbers_preserved"], True)
+
+    # 16. ISO 8601 full timestamps (CO-03)
+    assert_eq("r16.iso_extract", extract_numeric_tokens("At 2026-11-04T14:00:00Z and 2026-11-04T19:30:00+05:30."), ["2026-11-04T14:00:00Z", "2026-11-04T19:30:00+05:30"])
+    assert_eq("r16.iso_day_flip", numeric_preservation("2026-11-04T14:00:00Z", "2026-11-05T14:00:00Z")["all_numbers_preserved"], False)
+    assert_eq("r16.iso_tz_flip", numeric_preservation("2026-11-04T14:00:00+05:30", "2026-11-04T14:00:00+00:00")["all_numbers_preserved"], False)
+    assert_eq("r16.iso_exact_ok", numeric_preservation("Window 2026-11-04T14:00:00Z.", "Starts 2026-11-04T14:00:00Z.")["all_numbers_preserved"], True)
+
+    # 17. Inline code stripped before extract_quotes() (CO-05)
+    assert_eq("r17.inline_json_not_quote", extract_quotes('Check `{"status":"degraded","code":503}` now.'), [])
+    mixed_q = 'Check `{"status":"degraded"}` and keep \u201cHold steady.\u201d verbatim.'
+    assert_eq("r17.real_quote_kept", extract_quotes(mixed_q), ["\u201cHold steady.\u201d"])
 
     print(f"SELF-TEST PASS ({checks_passed} assertions passed)")
     return 0
