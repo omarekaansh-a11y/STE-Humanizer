@@ -343,7 +343,7 @@ Keep `.claude/skills/ste-humanizer/` **byte-identical** to `.agents/skills/ste-h
 Claude Code loads rendered `SKILL.md` into the conversation **once** and does not re-read it on later turns. On auto-compaction, Claude Code re-attaches only the **first 5,000 tokens** of each invoked skill, sharing a **25,000-token combined budget** across invoked skills (most-recently-invoked first).
 
 - `ste-humanizer/SKILL.md` keeps the trust boundary, 8-level priority hierarchy, mode routing table, and core guardrails near the top of the file.
-- Its size is `8,883` bytes / `90` lines (well under the 500-line guideline and ~`1,580`–`2,221` estimated tokens for `1,188` words), so it fits inside the 5,000-token re-attachment limit.
+- Its size is `8,844` bytes / `90` lines (well under the 500-line guideline and ~`1,573`–`2,211` estimated tokens for `1,183` words), so it fits inside the 5,000-token re-attachment limit.
 - If other large skills crowd out the 25,000-token combined budget after compaction, re-invoke `/ste-humanizer` or disable unused skills in `/skills`.
 
 ### Skill does not appear in `/skills` or fails to auto-trigger
