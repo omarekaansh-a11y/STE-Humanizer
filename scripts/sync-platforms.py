@@ -70,7 +70,6 @@ def scan_tree(root: Path) -> tuple[dict[str, str], list[str], list[str]]:
         current = Path(dirpath)
         rel_dir = current.relative_to(root)
 
-        # Detect symlinked directories and do not descend into them.
         kept_dirs: list[str] = []
         for d in sorted(dirnames):
             dp = current / d
@@ -179,7 +178,6 @@ def sync_target(canonical_dir: Path, canonical_files: dict[str, str], target_dir
 
     missing, extra, modified, symlinks = compare_target(canonical_files, target_dir)
 
-    # Remove symlinked entries inside target first (never follow them).
     for sym in symlinks:
         if sym == ".":
             continue
@@ -189,7 +187,6 @@ def sync_target(canonical_dir: Path, canonical_files: dict[str, str], target_dir
         if not dry_run and sym_path.is_symlink():
             sym_path.unlink()
 
-    # Remove stale files before copying so file-to-dir / dir-to-file collisions clear cleanly.
     for rel in extra:
         dst = target_dir / rel
         print(f"  [DELETE] {rel}")
@@ -197,7 +194,6 @@ def sync_target(canonical_dir: Path, canonical_files: dict[str, str], target_dir
         if not dry_run and (dst.exists() or dst.is_symlink()):
             dst.unlink()
 
-    # Copy missing and modified files as real regular files (never mutating hard links).
     for rel in missing:
         src = canonical_dir / rel
         dst = target_dir / rel
@@ -216,7 +212,6 @@ def sync_target(canonical_dir: Path, canonical_files: dict[str, str], target_dir
             _clear_path_conflicts(target_dir, rel)
             _copy_replacing(src, dst)
 
-    # Handle case where a symlink replaced a file that is also in canonical source.
     for sym in symlinks:
         if sym == "." or sym.endswith("/"):
             continue
@@ -344,7 +339,6 @@ def main(argv: list[str] | None = None) -> int:
                 )
 
         if not args.dry_run:
-            # Post-sync verification guarantees exact SHA-256 parity.
             for target_rel in TARGET_RELS:
                 target_sym = find_path_symlink(root, target_rel)
                 if target_sym is not None:

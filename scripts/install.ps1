@@ -1,37 +1,3 @@
-<#
-.SYNOPSIS
-    Install, update, or uninstall the ste-humanizer skill using regular file copies (no symlinks).
-
-.DESCRIPTION
-    Compatible with Windows PowerShell 5.1+ and PowerShell 7+.
-    Copies real files only from .agents/skills/ste-humanizer/ to target platform skill directories,
-    backs up existing differing installs outside skills/, never touches unrelated files, and verifies
-    SHA-256 hashes of all copied files.
-
-.PARAMETER Platform
-    Target platform: codex, antigravity, claude, cursor, or all.
-
-.PARAMETER Scope
-    Install scope: project (default) or user.
-
-.PARAMETER Target
-    Explicit project root directory (project scope only; defaults to current directory).
-
-.PARAMETER Update
-    Replace an existing ste-humanizer install (saves backup first).
-
-.PARAMETER Uninstall
-    Remove only ste-humanizer/ from the target skill directory.
-
-.PARAMETER DryRun
-    Show planned actions without modifying any files.
-
-.PARAMETER Yes
-    Skip interactive confirmation prompts (safe for automation).
-
-.PARAMETER Help
-    Display usage information and exit 0.
-#>
 [CmdletBinding()]
 param(
     [ValidateSet("codex", "antigravity", "claude", "cursor", "all")]
@@ -178,7 +144,6 @@ function Resolve-RealPath {
                 }
             }
             catch {
-                # Fall through to parent walk when link metadata is unavailable.
             }
         }
         $parentDir = Split-Path -Path $curTrim -Parent
@@ -298,7 +263,6 @@ function Join-SkillDest {
     return $acc
 }
 
-# Platform warnings per compatibility.md (DR-02).
 if (($Platform -eq "cursor" -or $Platform -eq "all") -and $Scope -eq "project") {
     Write-Warning "Cursor Agents Window scans .agents/skills/, .cursor/skills/, .claude/skills/, and .codex/skills/ simultaneously. Install ONE copy only (.cursor/skills/$SkillName/ or .agents/skills/$SkillName/) in consumer repos."
 }
@@ -311,7 +275,6 @@ if ($Platform -eq "antigravity" -and $Scope -eq "user") {
     Write-Output "NOTE: Installing to ~/.gemini/config/skills/$SkillName/ (primary for Antigravity App + CLI + IDE). For cross-tool sharing with Codex, use -Platform codex -Scope user (~/.agents/skills/$SkillName/)."
 }
 
-# Build deduplicated destination list.
 $Dests = New-Object System.Collections.Generic.List[string]
 function Add-Dest {
     param([string]$Path)
@@ -421,7 +384,6 @@ if ($Uninstall) {
     exit 0
 }
 
-# Validate canonical source before installing/updating.
 Assert-NoPathReparsePoints -BasePath $RepoRoot -TargetPath $CanonicalSrc
 if (-not (Test-Path -LiteralPath $CanonicalSrc -PathType Container)) {
     [Console]::Error.WriteLine("ERROR: Canonical skill source directory not found: $CanonicalSrc")
@@ -466,8 +428,6 @@ foreach ($dest in $Dests) {
             exit 1
         }
 
-        # Fail closed on inner symlinks/junctions/unreadable entries before
-        # Copy-Item -Recurse (which dereferences targets on PS 5.1 & 7+) or Remove-Item -Recurse.
         try {
             Assert-NoSymlinks -RootPath $dest
         }
@@ -550,7 +510,6 @@ foreach ($dest in $Dests) {
 
     New-Item -ItemType Directory -Path $dest -Force | Out-Null
 
-    # Copy directories and regular files explicitly (no symlinks).
     $srcDirs = Get-ChildItem -LiteralPath $CanonFull -Recurse -Directory -Force | Sort-Object -Property FullName
     foreach ($d in $srcDirs) {
         $relDir = $d.FullName.Substring($CanonFull.Length + 1)

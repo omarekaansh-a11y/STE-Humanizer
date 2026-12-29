@@ -98,12 +98,10 @@ jobs:
           Set-Content -Path (Join-Path $decoy 'keep.txt') -Value 'safe' -NoNewline
 
           try {
-            # 1. Dry-run (all platforms, project scope)
             $r = Invoke-Installer @('-Platform', 'all', '-Target', $work, '-DryRun')
             if ($r.Code -ne 0) { throw "Dry-run failed ($($r.Code)): $($r.Output)" }
             if (Test-Path -LiteralPath $dest) { throw 'Dry-run created destination.' }
 
-            # 2. Fresh install (9 skill files + LICENSE + THIRD-PARTY-NOTICES.md = 11)
             $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Yes')
             if ($r.Code -ne 0) { throw "Fresh install failed ($($r.Code)): $($r.Output)" }
             $files = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Force)
@@ -111,13 +109,11 @@ jobs:
             if (-not (Test-Path -LiteralPath (Join-Path $dest 'LICENSE'))) { throw 'Missing LICENSE in standalone install.' }
             if (-not (Test-Path -LiteralPath (Join-Path $dest 'THIRD-PARTY-NOTICES.md'))) { throw 'Missing THIRD-PARTY-NOTICES.md in standalone install.' }
 
-            # 3. Repeat / idempotent
             $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Yes')
             if ($r.Code -ne 0 -or $r.Output -notmatch 'Already up to date') {
               throw "Idempotent run failed ($($r.Code)): $($r.Output)"
             }
 
-            # 4. -Update (backs up differing install)
             Add-Content -Path (Join-Path $dest 'SKILL.md') -Value "`n# ci-edit"
             $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Update', '-Yes')
             if ($r.Code -ne 0 -or $r.Output -notmatch 'Backup saved:') {
@@ -128,7 +124,6 @@ jobs:
               if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Recurse -Force }
             }
 
-            # 5. ${dest}? prompt / strict-mode check (no -Yes, no -DryRun)
             $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Uninstall')
             if ($r.Output -match "variable '.*dest\?'") {
               throw "Strict-mode `$dest? bug reproduced: $($r.Output)"
@@ -137,7 +132,6 @@ jobs:
               throw "Non-interactive -Uninstall without -Yes should refuse: $($r.Output)"
             }
 
-            # 6. Nested junction / reparse-point refusal (P5-S2)
             New-Item -ItemType Junction -Path $junc -Target $decoy | Out-Null
             $rUpd = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Update', '-Yes')
             $rUni = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Uninstall', '-Yes')
@@ -148,7 +142,6 @@ jobs:
             }
             [System.IO.Directory]::Delete($junc, $false)
 
-            # 7. Clean -Uninstall
             $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Uninstall', '-Yes')
             if ($r.Code -ne 0 -or (Test-Path -LiteralPath $dest)) {
               throw "-Uninstall failed ($($r.Code)): $($r.Output)"

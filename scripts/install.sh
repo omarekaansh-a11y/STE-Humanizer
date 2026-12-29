@@ -169,7 +169,6 @@ else
   fi
 fi
 
-# Portable SHA-256 helper (Linux / macOS).
 compute_sha256() {
   local file="$1"
   if command -v sha256sum >/dev/null 2>&1; then
@@ -202,7 +201,6 @@ real_path_safe() {
   fi
 }
 
-# Build sorted manifest "<sha256>  <relpath>" for a directory.
 build_manifest() {
   local root="$1"
   local rel file hash
@@ -280,7 +278,6 @@ if [[ "${BASE_DIR}" != "/" ]]; then
   BASE_DIR="${BASE_DIR%/}"
 fi
 
-# Emit platform-specific warnings from compatibility.md (DR-02).
 if [[ "${PLATFORM}" == "cursor" || "${PLATFORM}" == "all" ]]; then
   if [[ "${SCOPE}" == "project" ]]; then
     echo "WARNING: Cursor Agents Window scans .agents/skills/, .cursor/skills/, .claude/skills/, and .codex/skills/ simultaneously." >&2
@@ -298,7 +295,6 @@ if [[ "${PLATFORM}" == "antigravity" && "${SCOPE}" == "user" ]]; then
   echo "NOTE: Installing to ~/.gemini/config/skills/${SKILL_NAME}/ (primary for Antigravity App + CLI + IDE). For cross-tool sharing with Codex, use --platform codex --scope user (~/.agents/skills/${SKILL_NAME}/)." >&2
 fi
 
-# Collect deduplicated destination paths.
 DESTS=()
 add_dest() {
   local candidate="$1"
@@ -429,7 +425,6 @@ if [[ "${UNINSTALL}" -eq 1 ]]; then
   exit 0
 fi
 
-# Validate canonical source before installing or updating.
 check_no_path_symlinks "${REPO_ROOT}" "${CANONICAL_SRC}"
 if [[ ! -d "${CANONICAL_SRC}" ]]; then
   echo "ERROR: Canonical skill source directory not found: ${CANONICAL_SRC}" >&2
@@ -473,7 +468,6 @@ for dest in "${DESTS[@]}"; do
       exit 1
     fi
 
-    # Check if existing copy already matches canonical SHA-256 manifest.
     if check_no_symlinks "${dest}" >/dev/null 2>&1; then
       existing_manifest="$(build_manifest "${dest}")"
       if [[ "${is_repo_mirror}" -eq 1 ]]; then
@@ -533,7 +527,6 @@ for dest in "${DESTS[@]}"; do
   mkdir -p "${parent_dir}"
   mkdir -p "${dest}"
 
-  # Copy regular files only (no symlinks), preserving permissions/timestamps.
   (
     cd "${CANONICAL_SRC}"
     find . -type d | sort | while IFS= read -r reldir; do
@@ -547,7 +540,6 @@ for dest in "${DESTS[@]}"; do
     done
   )
 
-  # Include LICENSE and THIRD-PARTY-NOTICES.md in standalone installs outside repo mirrors.
   expected_manifest="${SRC_MANIFEST}"
   if [[ "${is_repo_mirror}" -eq 0 ]]; then
     expected_manifest="$({
@@ -561,7 +553,6 @@ for dest in "${DESTS[@]}"; do
     } | LC_ALL=C sort -k2,2)"
   fi
 
-  # Verify zero symlinks and exact SHA-256 parity.
   check_no_symlinks "${dest}"
   DST_MANIFEST="$(build_manifest "${dest}")"
   if [[ "${DST_MANIFEST}" != "${expected_manifest}" ]]; then

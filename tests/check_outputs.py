@@ -34,7 +34,6 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-# Exact 14 overused AI words cataloged in HUM-P12 (blader/humanizer v5.0.2).
 OVERUSED_AI_WORDS = (
     "additionally",
     "crucial",
@@ -52,7 +51,6 @@ OVERUSED_AI_WORDS = (
     "underscore",
 )
 
-# Common morphological variants tracked separately so exact list remains auditable.
 OVERUSED_AI_VARIANTS = (
     "delves",
     "delved",
@@ -120,8 +118,6 @@ NOT_JUST_PATTERNS = (
 FENCED_CODE_RE = re.compile(r"```[\s\S]*?```")
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 
-# Double-quoted spans (curly or straight) and standalone single-quoted spans.
-# Allow 1+ chars, single line breaks (not blank-line paragraph breaks), and word-internal apostrophes.
 CURLY_DOUBLE_QUOTE_RE = re.compile(r"\u201c(?:[^\u201d\n]|\n(?!\s*\n))+\u201d")
 STRAIGHT_DOUBLE_QUOTE_RE = re.compile(r'"(?:[^"\n]|\n(?!\s*\n))+"')
 SINGLE_QUOTE_SPAN_RE = re.compile(
@@ -198,36 +194,23 @@ ABBREVIATIONS = (
     "p.m.",
 )
 
-# Months for date tokens
 MONTHS = (
     r"(?:January|February|March|April|May|June|July|August|September|"
     r"October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)"
 )
 
-# Match an optional leading +/- sign only when not preceded by a word char, +, or -
-# (so hyphenated IDs like db-replica-2 or double hyphens like --5 stay unsigned),
-# otherwise require a standard word boundary before the digit.
 _NUM_START = r"(?:(?<![A-Za-z0-9_+-])[+-](?=\d)|\b)"
 _CURR_SIGN = r"(?:(?<![A-Za-z0-9_+-])[+-])?"
 
 NUMERIC_PATTERNS = (
-    # ISO 8601 full timestamps: 2026-11-04T14:00:00Z, 2026-11-04T14:00:00+05:30
     re.compile(r"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?\b"),
-    # ISO dates: 2026-11-04
     re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
-    # Month Day(, Year): April 30, 2026 / May 11 / Nov 4, 2026
     re.compile(rf"\b{MONTHS}\.?\s+\d{{1,2}}(?:,\s*\d{{4}})?\b", re.IGNORECASE),
-    # 24h times with optional TZ: 14:00 UTC, 02:14 UTC, 09:00
     re.compile(r"\b\d{1,2}:\d{2}(?:\s*(?:UTC|GMT|EST|EDT|PST|PDT|IST|CET))?\b"),
-    # Scientific notation: 1e9, 1.2e-5, 3.14e+02, -1.2e-5
     re.compile(rf"{_NUM_START}\d+(?:\.\d+)?[eE][+-]?\d+\b"),
-    # Currency amounts: $49.00, -$42.50, $1,850, €12
     re.compile(rf"{_CURR_SIGN}[$€£]\d[\d,]*(?:\.\d+)?(?:/[a-zA-Z]+)?"),
-    # Ranges with en-dash or hyphen: 7–2, -10–2 °C, -10–-2 °C, +1–5%, 09:00–17:00
     re.compile(rf"{_NUM_START}\d+(?::\d{2})?[\u2013-][+-]?\d+(?::\d{2})?(?:\s*(?:°[CF]|%|ms|s|min|hr|h|GB|MB|KB))?(?![A-Za-z0-9_])"),
-    # Percentages: 99.95%, -3.2%, +0.5%
     re.compile(rf"{_NUM_START}\d[\d,]*(?:\.\d+)?%"),
-    # Numbers with units: 20 ms, -18 ms, 50 MB, -2 °C, 15 minutes, 500 req/s
     re.compile(
         rf"{_NUM_START}\d[\d,]*(?:\.\d+)?\s*"
         r"(?:req/s|ms|sec|seconds|second|min|minutes|minute|hrs|hr|hours|hour|"
@@ -235,12 +218,9 @@ NUMERIC_PATTERNS = (
         r"GB|MB|KB|TB|GiB|MiB|KiB|Hz|kHz|MHz|GHz|°C|°F|px|em|s|m|km|cm|mm|kg|g|lb)\b",
         re.IGNORECASE,
     ),
-    # Standalone integers / decimals (including signed -1, +5, -10)
     re.compile(rf"{_NUM_START}\d[\d,]*(?:\.\d+)?\b"),
 )
 
-# Common English stopwords / number word mappings intentionally NOT fabricated;
-# keep numeric extraction exact and verifiable.
 WORD_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:['\u2019-][A-Za-z0-9]+)*")
 _OPEN_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$")
 
@@ -312,7 +292,6 @@ def extract_quotes(text: str) -> list[str]:
                 occupied.append((s, e))
                 quotes.append(match.group(0))
 
-    # Keep quotes in source order.
     indexed = sorted(zip(occupied, quotes), key=lambda pair: pair[0][0])
     return [q for _, q in indexed]
 
@@ -331,9 +310,7 @@ def _protect_abbreviations(segment: str) -> str:
     for abbr in ABBREVIATIONS:
         safe = abbr.replace(".", "<DOT>")
         placeholder = re.sub(rf"(?<![A-Za-z]){re.escape(abbr)}", safe, placeholder)
-    # Protect decimal numbers like 99.9 or 1.0.0
     placeholder = re.sub(r"(\d)\.(\d)", r"\1<DOT>\2", placeholder)
-    # Protect ellipses
     placeholder = placeholder.replace("...", "<ELLIPSIS>")
     return placeholder
 
@@ -347,7 +324,6 @@ def split_sentences_from_line(line: str) -> list[str]:
     cleaned = line.strip()
     if not cleaned:
         return []
-    # Strip markdown heading prefix or bullet marker for counting clarity.
     cleaned = re.sub(r"^(?:#{1,6}\s+|[-*+]\s+|>\s*)", "", cleaned).strip()
     if not cleaned:
         return []
@@ -393,7 +369,6 @@ def classify_sentences(prose: str) -> tuple[list[tuple[str, str]], list[int]]:
     paragraph_counts: list[int] = []
 
     for para in split_paragraphs(prose):
-        # Skip pure markdown table separators or heading-only blocks when counting paragraphs
         raw_lines = [ln.strip() for ln in para.splitlines() if ln.strip()]
         if not raw_lines:
             continue
@@ -417,7 +392,6 @@ def classify_sentences(prose: str) -> tuple[list[tuple[str, str]], list[int]]:
                 para_sentences.append((sent, kind))
 
         classified.extend(para_sentences)
-        # Do not count pure heading lines as multi-sentence paragraphs.
         non_heading = [ln for ln in lines if not re.match(r"^#{1,6}\s+", ln)]
         if non_heading:
             paragraph_counts.append(len(para_sentences))
@@ -599,7 +573,6 @@ def word_levenshtein_ratio(tokens_a: list[str], tokens_b: list[str]) -> float:
         return 0.0
     if n == 0 or m == 0:
         return 1.0
-    # Keep memory O(min(n, m)) and use exact DP.
     if m > n:
         tokens_a, tokens_b = tokens_b, tokens_a
         n, m = m, n
@@ -650,7 +623,6 @@ def question_metrics(text: str) -> dict[str, Any]:
         if re.match(r"^(?:[-*+]\s+)?Question:", stripped):
             prefixed += 1
         elif "?" in stripped and not stripped.startswith(("“", '"', "'")):
-            # Ignore rhetorical phrases inside quotes already masked? Keep simple line check.
             unprefixed_question_lines += 1
     return {
         "question_prefix_count": prefixed,
@@ -782,7 +754,6 @@ def run_self_test() -> int:
             raise AssertionError(f"{name} failed: {detail}")
         checks_passed += 1
 
-    # 1. Word / sentence / paragraph / procedure vs. descriptive caps
     strict_sample = (
         "1. Open the gateway config.\n"
         "2. Replace the expired certificate with the new certificate.\n"
@@ -799,7 +770,6 @@ def run_self_test() -> int:
     assert_eq("r1.contractions", r1["contraction_count"], 0)
     assert_eq("r1.passive", r1["passive_voice_count"], 0)
 
-    # 2. Over-long procedure step fails <=20w cap
     long_step = (
         "1. Open the primary configuration file inside the production cluster directory "
         "and update every timeout value carefully before saving the file back to disk."
@@ -808,19 +778,15 @@ def run_self_test() -> int:
     assert_eq("r2.pct_proc_le_20", r2["pct_procedure_sentences_le_20"], 0.0)
     assert_true("r2.max_gt_20", r2["max_sentence_words"] > 20, str(r2["max_sentence_words"]))
 
-    # 3. Contractions, dashes, possessives ignored, direct quotes masked from prose counts
     style_sample = (
         "We don't know why the team's server failed — maybe it's DNS -- "
         "though the vote was 7\u20132. She said, \u201cWe can\u2019t stop \u2014 wait.\u201d"
     )
     r3 = analyze(style_sample)
-    # Prose contractions: don't, it's (NOT team's, NOT can't inside quote)
     assert_eq("r3.contraction_count", r3["contraction_count"], 2)
-    # Prose dashes: 1 em-dash + 1 double hyphen (NOT em-dash inside quote)
     assert_eq("r3.em_dash_count", r3["em_dash_count"], 2)
     assert_eq("r3.en_dash_count", r3["en_dash_count"], 1)
 
-    # 4. Passive-voice heuristic
     passive_sample = (
         "The deployment key was revoked overnight. "
         "Two alerts were automatically triggered, and the pod is running."
@@ -828,7 +794,6 @@ def run_self_test() -> int:
     r4 = analyze(passive_sample)
     assert_eq("r4.passive_voice_count", r4["passive_voice_count"], 2)
 
-    # 5. Verbatim direct-quote preservation (curly quotes + em-dash + en-dash)
     q_in = 'Great question! The note said, \u201cLet that sink in \u2014 twice.\u201d The vote was 7\u20132.'
     q_ok = 'The note said, \u201cLet that sink in \u2014 twice.\u201d The vote was 7\u20132.'
     q_bad = 'The note said, "Let that sink in - twice." The vote was 7-2.'
@@ -839,7 +804,6 @@ def run_self_test() -> int:
     assert_eq("r5_bad.all_quotes_preserved", r5_bad["quote_preservation"]["all_quotes_preserved"], False)
     assert_eq("r5_bad.all_numbers_preserved", r5_bad["numeric_preservation"]["all_numbers_preserved"], False)
 
-    # 6. Numeric token preservation + extra (invented) number detection (CF-17 proxy!)
     num_in = "As of April 30, 17 of 23 stores returned 99.5% uptime for $49.00."
     num_out_good = "On April 30, 17 of 23 stores showed 99.5% uptime at $49.00."
     num_out_invented = "On April 30, 17 of 23 stores showed 99.5% uptime at $49.00, beating the 2024 average of 94%."
@@ -849,7 +813,6 @@ def run_self_test() -> int:
     assert_eq("r6_good.extra", r6_good["numeric_preservation"]["extra_numbers"], [])
     assert_true("r6_inv.extra_detected", len(r6_inv["numeric_preservation"]["extra_numbers"]) >= 2, str(r6_inv["numeric_preservation"]["extra_numbers"]))
 
-    # 7. AI-tell lexicon counts (HUM-P12, staged openers, not just X but Y, chatbot residue)
     ai_slop = (
         "Great question! Let's dive in. Additionally, this robust tapestry is a pivotal testament "
         "to an enduring landscape. It is not just a faster tool, but a workflow upgrade, "
@@ -863,16 +826,13 @@ def run_self_test() -> int:
     assert_eq("r7.not_just", at["not_just_but_y_count"], 1)
     assert_true("r7.chatbot_ge_2", at["chatbot_residue_count"] >= 2, str(at["chatbot_residue"]))
 
-    # 8. Code block exclusion & verbatim preservation
     code_in = "Run this command:\n```bash\ncurl --max-retries=3 https://example.com\n```\nThen check status."
     code_ok = "Run this command:\n```bash\ncurl --max-retries=3 https://example.com\n```\nCheck the status."
     code_bad = "Run this command:\n```bash\ncurl --max-retries=5 https://example.com\n```\nCheck the status."
     assert_eq("r8_ok.code_preserved", analyze(code_ok, code_in)["code_preservation"]["all_code_blocks_preserved"], True)
     assert_eq("r8_bad.code_preserved", analyze(code_bad, code_in)["code_preservation"]["all_code_blocks_preserved"], False)
-    # Code words should not pollute prose counts or contractions.
     assert_eq("r8_ok.code_block_count", analyze(code_ok)["code_block_count"], 1)
 
-    # 9. Similarity / over-editing proxy
     same = "I'm glad we moved. I still miss the stupid radiator."
     rewritten = "Our household relocated to a new residence, yet emotional attachment to the former heating unit persists."
     sim_same = analyze(same, same)["similarity"]
@@ -884,29 +844,24 @@ def run_self_test() -> int:
     assert_true("r9.rewritten_high_edit", sim_rewritten["edit_ratio"] > 0.7, str(sim_rewritten))
     assert_true("r9.rewritten_high_lev", sim_rewritten["word_levenshtein_edit_ratio"] > 0.7, str(sim_rewritten))
 
-    # 10. Question: scoping helper
     q_strict = "Question: Which environment failed?\nQuestion: Do you approve rollback?"
     q_unprefixed = "Which environment failed?\nShould we roll back now?"
     assert_eq("r10.strict_prefixed", analyze(q_strict)["questions"]["question_prefix_count"], 2)
     assert_eq("r10.strict_unprefixed", analyze(q_strict)["questions"]["unprefixed_question_lines"], 0)
     assert_eq("r10.natural_unprefixed", analyze(q_unprefixed)["questions"]["unprefixed_question_lines"], 2)
 
-    # 11. Paragraph >6 sentences detection
     big_para = " ".join(f"Sentence number {i} stays short." for i in range(1, 9))
     assert_eq("r11.para_max", analyze(big_para)["paragraph_max_sentences"], 8)
 
-    # 12. Descriptive sentence >25w detection
     long_desc = " ".join(["word"] * 28) + "."
     r12 = analyze(long_desc)
     assert_eq("r12.pct_desc_le_25", r12["pct_descriptive_sentences_le_25"], 0.0)
 
-    # 13. Sentence splitting after closing quotes following terminal punctuation
     q_split = split_sentences_from_line('She said, \u201cLeave it alone.\u201d The team agreed.')
     assert_eq("r13.curly_quote_split", len(q_split), 2)
     q_split2 = split_sentences_from_line('He replied, "Hold off." We waited.')
     assert_eq("r13.straight_quote_split", len(q_split2), 2)
 
-    # 14. Signed numbers preserved (CO-01) while hyphenated IDs remain unsigned
     assert_eq("r14.signed_currency_flip", numeric_preservation("-$42.50", "$42.50")["all_numbers_preserved"], False)
     assert_eq("r14.signed_pct_flip", numeric_preservation("-3.2%", "3.2%")["all_numbers_preserved"], False)
     assert_eq("r14.signed_unit_flip", numeric_preservation("-18 ms", "18 ms")["all_numbers_preserved"], False)
@@ -916,24 +871,20 @@ def run_self_test() -> int:
     assert_eq("r14.hyphenated_id_unsigned", extract_numeric_tokens("Failover moved to db-replica-2."), ["2"])
     assert_eq("r14.signed_exact_ok", numeric_preservation("Loss -$42.50, delta -3.2%, code -1.", "Loss -$42.50, delta -3.2%, code -1.")["all_numbers_preserved"], True)
 
-    # 15. Scientific notation extraction and exponent/sign sensitivity (CO-02)
     assert_eq("r15.sci_extract", extract_numeric_tokens("Rates: 1e9, 1.2e-5, 3.14e+02, -1.2e-5."), ["1e9", "1.2e-5", "3.14e+02", "-1.2e-5"])
     assert_eq("r15.sci_sign_flip", numeric_preservation("1.2e-5 and 3.14e+02", "1.2e+5 and 3.14e-02")["all_numbers_preserved"], False)
     assert_eq("r15.sci_exp_change", numeric_preservation("1e9", "1e6")["all_numbers_preserved"], False)
     assert_eq("r15.sci_exact_ok", numeric_preservation("Default 1.2e-5 per trace.", "Default is 1.2e-5 per trace.")["all_numbers_preserved"], True)
 
-    # 16. ISO 8601 full timestamps (CO-03)
     assert_eq("r16.iso_extract", extract_numeric_tokens("At 2026-11-04T14:00:00Z and 2026-11-04T19:30:00+05:30."), ["2026-11-04T14:00:00Z", "2026-11-04T19:30:00+05:30"])
     assert_eq("r16.iso_day_flip", numeric_preservation("2026-11-04T14:00:00Z", "2026-11-05T14:00:00Z")["all_numbers_preserved"], False)
     assert_eq("r16.iso_tz_flip", numeric_preservation("2026-11-04T14:00:00+05:30", "2026-11-04T14:00:00+00:00")["all_numbers_preserved"], False)
     assert_eq("r16.iso_exact_ok", numeric_preservation("Window 2026-11-04T14:00:00Z.", "Starts 2026-11-04T14:00:00Z.")["all_numbers_preserved"], True)
 
-    # 17. Inline code stripped before extract_quotes() (CO-05)
     assert_eq("r17.inline_json_not_quote", extract_quotes('Check `{"status":"degraded","code":503}` now.'), [])
     mixed_q = 'Check `{"status":"degraded"}` and keep \u201cHold steady.\u201d verbatim.'
     assert_eq("r17.real_quote_kept", extract_quotes(mixed_q), ["\u201cHold steady.\u201d"])
 
-    # 18. Duplicate protected spans counted by occurrence (Codex P2 #2)
     dup_q = quote_preservation('He said "Stop now." Later he repeated "Stop now."', 'He said "Stop now."')
     assert_eq("r18.dup_quote_dropped", dup_q["missing_quotes"], ['"Stop now."'])
     assert_eq("r18.dup_quote_flag", dup_q["all_quotes_preserved"], False)
@@ -941,7 +892,6 @@ def run_self_test() -> int:
     assert_eq("r18.dup_code_dropped", dup_c["missing_code_blocks"], 1)
     assert_eq("r18.dup_code_flag", dup_c["all_code_blocks_preserved"], False)
 
-    # 19. CommonMark fenced code blocks: tilde, 4-backtick nested, unclosed (Codex P2 #3 / CR #33)
     tilde_doc = "Before\n~~~bash\nLet's dive in\n~~~\nAfter"
     assert_eq("r19.tilde_extracted", len(extract_fenced_code(tilde_doc)), 1)
     assert_eq("r19.tilde_masked_from_ai_tells", ai_tell_counts(tilde_doc)["staged_openers_count"], 0)
@@ -951,38 +901,32 @@ def run_self_test() -> int:
     unclosed_doc = "Before\n```python\nprint(1)\n"
     assert_eq("r19.unclosed_to_eof", len(extract_fenced_code(unclosed_doc)), 1)
 
-    # 20. Every imperative sentence in unnumbered bullet classified as procedure (Codex P2 #6)
     bullet_multi = "- Open the config file. Restart the gateway service. Verify the status."
     assert_eq("r20.bullet_all_proc", analyze(bullet_multi)["procedure_sentence_count"], 3)
     bullet_long = "- Open the config file. Replace every single timeout value inside the primary production cluster configuration directory before saving the modified file back to local disk."
     assert_eq("r20.bullet_long_proc_pct", analyze(bullet_long)["pct_procedure_sentences_le_20"], 50.0)
 
-    # 21. Repeated AI-tell phrases counted by occurrence (Codex P2 #7)
     rep_tells = ai_tell_counts("Great question! Let's dive in. Great question! Let's dive in. Let's dive in.")
     assert_eq("r21.repeated_openers", rep_tells["staged_openers_count"], 3)
     assert_eq("r21.repeated_chatbot", rep_tells["chatbot_residue_count"], 2)
     assert_eq("r21.repeated_total", rep_tells["total_ai_tells"], 5)
 
-    # 22. Wrapped paragraph continuation lines joined before splitting (CR #29)
     wrapped = "The gateway accepts TLS connections after a full restart\nand keeps active sessions open during configuration reload."
     assert_eq("r22.wrapped_single_sentence", analyze(wrapped)["sentence_count"], 1)
     wrapped2 = "First line ends mid-sentence and continues\non the next line. Second sentence starts\nhere and finishes below."
     assert_eq("r22.wrapped_two_sentences", analyze(wrapped2)["sentence_count"], 2)
 
-    # 23. Short, multiline, and apostrophe-containing quotes (CR #34)
     assert_eq("r23.short_double_quotes", extract_quotes('He said "a" and "I" and "no".'), ['"a"', '"I"', '"no"'])
     assert_eq("r23.multiline_straight_quote", extract_quotes('She said, "First line\nsecond line." Then left.'), ['"First line\nsecond line."'])
     assert_eq("r23.multiline_curly_quote", extract_quotes("She said, \u201cFirst line\nsecond line.\u201d Then left."), ["\u201cFirst line\nsecond line.\u201d"])
     assert_eq("r23.apostrophe_single_quote", extract_quotes("He said, 'Don't stop now.' Then left."), ["'Don't stop now.'"])
     assert_eq("r23.apostrophe_curly_single", extract_quotes("He said, \u2018Don\u2019t stop now.\u2019 Then left."), ["\u2018Don\u2019t stop now.\u2019"])
 
-    # 24. Signed numeric ranges and trailing non-word units (CR #35)
     assert_eq("r24.signed_range", extract_numeric_tokens("-10\u20132 \u00b0C"), ["-10\u20132 \u00b0C"])
     assert_eq("r24.both_signed_range", extract_numeric_tokens("-10\u2013-2 \u00b0C"), ["-10\u2013-2 \u00b0C"])
     assert_eq("r24.signed_pct_range", extract_numeric_tokens("+1\u20135%"), ["+1\u20135%"])
     assert_eq("r24.range_sign_flip", numeric_preservation("-10\u20132 \u00b0C", "10\u20132 \u00b0C")["all_numbers_preserved"], False)
 
-    # 25. Abbreviations matched as whole tokens, not word suffixes (CR #36)
     assert_eq("r25.stop_split", len(split_sentences_from_line("Stop. Restart the node.")), 2)
     assert_eq("r25.map_split", len(split_sentences_from_line("Check the map. Save it.")), 2)
     assert_eq("r25.page_abbr_kept", len(split_sentences_from_line("Read p. 5 now.")), 1)

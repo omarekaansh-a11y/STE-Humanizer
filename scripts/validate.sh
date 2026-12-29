@@ -61,7 +61,6 @@ echo "=== STE Humanizer Validation ==="
 echo "Repo root: ${REPO_ROOT}"
 echo
 
-# 1. Platform sync check
 if [[ -f "${REPO_ROOT}/scripts/sync-platforms.py" ]]; then
   if sync_out="$(python3 -B "${REPO_ROOT}/scripts/sync-platforms.py" --check --root "${REPO_ROOT}" 2>&1)"; then
     record_pass "Platform sync parity (sync-platforms.py --check)"
@@ -73,7 +72,6 @@ else
   record_fail "Platform sync script missing: scripts/sync-platforms.py"
 fi
 
-# 2. Syntax & executable checks for shell and python scripts
 sh_failed=0
 sh_checked=0
 while IFS= read -r -d '' sh_file; do
@@ -162,7 +160,6 @@ while IFS= read -r line; do
   esac
 done <<< "${py_status}"
 
-# 3. Python comprehensive validator (structure, symlinks, frontmatter, budgets, links, content, docs, CLAUDE.md, secrets, openai.yaml)
 py_report="$(
   python3 -B - "${REPO_ROOT}" <<'PY'
 import os
@@ -191,7 +188,6 @@ def emit(level: str, msg: str) -> None:
     results.append((level, msg.replace("\n", " | ")))
 
 
-# --- A1 / C4: Zero symlinks & single exact-case SKILL.md across all 3 skill dirs ---
 symlink_hits = []
 nested_or_bad_case = []
 canon_safe = True
@@ -246,14 +242,12 @@ else:
     emit("PASS", "No wrong-case or nested SKILL.md files")
 
 
-# --- Minimal strict YAML frontmatter parser (stdlib only) ---
 def strip_quotes(val: str) -> tuple[str, bool]:
     if val and val[0] in ('"', "'"):
         if len(val) < 2 or val[-1] != val[0]:
             raise ValueError(f"Unterminated quoted scalar: {val}")
         if val[0] == '"':
             inner = val[1:-1]
-            # Validate and decode basic YAML double-quoted escapes safely.
             out = []
             i = 0
             while i < len(inner):
@@ -294,7 +288,6 @@ def fold_block(lines: list[str], style: str) -> str:
     if kind == "|":
         text = "\n".join(stripped)
     else:
-        # Folded scalar: blank lines become newlines; consecutive content lines join with spaces.
         paragraphs = []
         buf = []
         for ln in stripped:
@@ -365,7 +358,6 @@ def parse_frontmatter(fm_text: str) -> tuple[dict, list[str], dict[str, tuple[st
             continue
 
         if rest == "":
-            # Expect nested mapping (used for metadata:).
             nested: dict = {}
             i += 1
             while i < len(lines):
@@ -400,7 +392,6 @@ def parse_frontmatter(fm_text: str) -> tuple[dict, list[str], dict[str, tuple[st
             data[key] = nested
             continue
 
-        # Scalar value
         val, was_quoted = strip_quotes(rest)
         if not was_quoted and ": " in rest:
             errors.append(f"Unquoted colon in scalar value for '{key}' (use quotes or block scalar)")
@@ -410,7 +401,6 @@ def parse_frontmatter(fm_text: str) -> tuple[dict, list[str], dict[str, tuple[st
     return data, errors, meta_raw
 
 
-# --- A1-A9 + B1-B4: Canonical SKILL.md validation ---
 skill_md = canon / "SKILL.md"
 skill_text = ""
 fm_data: dict = {}
@@ -445,14 +435,12 @@ else:
                 fm_data, parse_errs, meta_raw = parse_frontmatter(fm_raw)
                 skill_errors.extend(parse_errs)
 
-                # Strict 4-key allowlist
                 extra_keys = sorted(set(fm_data.keys()) - ALLOWED_FRONTMATTER_KEYS)
                 if extra_keys:
                     skill_errors.append(
                         f"Disallowed frontmatter keys (4-key allowlist {sorted(ALLOWED_FRONTMATTER_KEYS)}): {extra_keys}"
                     )
 
-                # name validation
                 name = fm_data.get("name")
                 if not isinstance(name, str) or not name.strip():
                     skill_errors.append("Missing or empty required frontmatter field 'name'")
@@ -466,7 +454,6 @@ else:
                     if nfkc_name != nfkc_dir:
                         skill_errors.append(f"'name' {nfkc_name!r} != dir name {nfkc_dir!r}")
 
-                # description validation
                 desc = fm_data.get("description")
                 if not isinstance(desc, str) or not desc.strip():
                     skill_errors.append("Missing or empty required frontmatter field 'description'")
@@ -482,7 +469,6 @@ else:
                     if meta_tok_est > 250:
                         emit("WARN", f"SKILL.md metadata startup est. {meta_tok_est:.0f} tokens (>250)")
 
-                # license validation
                 if "license" in fm_data:
                     lic = fm_data["license"]
                     if not isinstance(lic, str) or not lic.strip():
@@ -493,7 +479,6 @@ else:
                                 skill_errors.append(f"'license' references {token} but file not found")
                                 break
 
-                # metadata validation
                 if "metadata" in fm_data:
                     meta = fm_data["metadata"]
                     if not isinstance(meta, dict):
@@ -508,7 +493,6 @@ else:
                 if not body.strip():
                     skill_errors.append("SKILL.md Markdown body is empty")
 
-        # Budgets for SKILL.md
         line_count = len(skill_text.splitlines())
         byte_count = len(raw)
         word_count = len(skill_text.split())
@@ -539,7 +523,6 @@ else:
         )
 
 
-# --- B5: references/ & examples/ budgets + total bundle cap ---
 ref_ex_errors = []
 ref_ex_files = []
 for subdir_name in ("references", "examples"):
@@ -575,7 +558,6 @@ elif ref_ex_errors:
 else:
     emit("PASS", f"Resource budgets (<24,000 B & <800 lines) on {len(ref_ex_files)} files")
 
-# Total bundle size (<2 MiB, <100 files for Antigravity Remote Agents)
 if canon_safe and canon.exists() and not canon.is_symlink():
     bundle_files = [p for p in canon.rglob("*") if p.is_file() and not p.is_symlink()]
     bundle_bytes = sum(p.stat().st_size for p in bundle_files)
@@ -585,7 +567,6 @@ if canon_safe and canon.exists() and not canon.is_symlink():
         emit("PASS", f"Total bundle cap ({len(bundle_files)} files, {bundle_bytes} B)")
 
 
-# --- Optional agents/openai.yaml validation ---
 openai_yaml = canon / "agents" / "openai.yaml"
 if canon_safe and openai_yaml.exists() and openai_yaml.is_file():
     oy_errs = []
@@ -615,9 +596,7 @@ if canon_safe and openai_yaml.exists() and openai_yaml.is_file():
         emit("PASS", "agents/openai.yaml schema checks")
 
 
-# --- Category C: Relative Markdown link integrity ---
 def strip_code(md: str) -> str:
-    # Remove fenced code blocks, preserving line count roughly for reporting.
     out = re.sub(r"```.*?```", "", md, flags=re.DOTALL)
     out = re.sub(r"~~~.*?~~~", "", out, flags=re.DOTALL)
     out = re.sub(r"`[^`\n]+`", "", out)
@@ -679,7 +658,6 @@ else:
     emit("PASS", f"Internal Markdown links resolved ({len(md_files)} files checked)")
 
 
-# --- Content completeness: 26 Humanizer patterns & 8 priority levels ---
 hum_ref = canon / "references" / "humanizer-patterns.md"
 if not canon_safe or not hum_ref.exists():
     emit("FAIL", "Missing references/humanizer-patterns.md (cannot verify 26 patterns)")
@@ -719,7 +697,6 @@ for label, fpath in (
         emit("PASS", f"All 8 priority levels present in {label}")
 
 
-# --- Required repository documentation files ---
 required_docs = ["LICENSE", "THIRD-PARTY-NOTICES.md", "UPSTREAM.md", "README.md", "CHANGELOG.md"]
 missing_docs = [d for d in required_docs if not (root / d).is_file() or (root / d).stat().st_size == 0]
 if missing_docs:
@@ -728,7 +705,6 @@ else:
     emit("PASS", f"Required repo files present ({', '.join(required_docs)})")
 
 
-# --- CLAUDE.md @AGENTS.md import check ---
 claude_md = root / "CLAUDE.md"
 if not claude_md.is_file():
     emit("FAIL", "CLAUDE.md missing")
@@ -740,7 +716,6 @@ else:
         emit("FAIL", "CLAUDE.md must contain a standalone '@AGENTS.md' import line (DR-04 / INT-02)")
 
 
-# --- Version consistency check (E2) ---
 changelog = root / "CHANGELOG.md"
 meta_ver = None
 if isinstance(fm_data.get("metadata"), dict):
@@ -753,7 +728,6 @@ if isinstance(meta_ver, str) and meta_ver and changelog.is_file():
         emit("WARN", f"metadata.version={meta_ver} not found as '## [{meta_ver}]' or '## {meta_ver}' heading in CHANGELOG.md")
 
 
-# --- Secret scan across tracked (+ non-ignored untracked) files ---
 SECRET_PATTERNS = [
     ("OpenAI API key", re.compile(r"\bsk-(?:proj-|live-)?[A-Za-z0-9_-]{24,}\b")),
     ("Anthropic API key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}\b")),
@@ -801,7 +775,6 @@ for rel in tracked_paths:
     for lineno, line in enumerate(text.splitlines(), 1):
         for rule_name, regex in SECRET_PATTERNS:
             if regex.search(line):
-                # Never print the matched secret value!
                 secret_hits.append(f"{rel}:{lineno} ({rule_name})")
 
 if secret_hits:
@@ -823,7 +796,6 @@ while IFS=$'\t' read -r lvl msg; do
   esac
 done <<< "${py_report}"
 
-# 4. Optional reference validator (skills-ref)
 if command -v skills-ref >/dev/null 2>&1; then
   if sr_out="$(skills-ref validate "${REPO_ROOT}/.agents/skills/ste-humanizer" 2>&1)"; then
     record_pass "Reference validator (skills-ref validate)"
