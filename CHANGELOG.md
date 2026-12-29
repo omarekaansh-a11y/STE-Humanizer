@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [1.0.0] - 2026-12-26
 
-> **Release status:** Planned `v1.0.0` release candidate pending final Stage 7/8 release-gate sign-off (this entry is not proof of an already-published release).
+> **Release status:** Planned `v1.0.0` release candidate ([PR #2](https://github.com/omarekaansh-a11y/STE-Humanizer/pull/2) open on `feat/implementation-swarm` at `3420661`, GitHub Actions `Validate` run [`52257205765`](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52257205765) green, no release tag published yet; this entry is not proof of an already-published release).
 
 Initial public release candidate of `ste-humanizer`, combining controlled technical clarity inspired by `JarrodAI/asd-ste100-plugin` with natural prose editing from `blader/humanizer` v5.0.2 in one portable Agent Skill.
 
@@ -17,7 +17,7 @@ Initial public release candidate of `ste-humanizer`, combining controlled techni
   - `references/asd-ste100.md`: Issue 9 non-certification notice, 11-rule Shared STE Core, Strict STE delta (including scoped `Question:` prefix and `Result`/`Severity`/`Cause`/`Action` observations), and Natural STE delta.
   - `references/humanizer-patterns.md`: Part 1 core editing workflow (reader framing, `What to protect`, voice preservation, flat-writing guidance, 4-step edit loop with `SEC-08` override, `What to return` table) and Part 2 covering all 26 patterns across Categories A to F (preserving all 7 *weak alone* markers).
   - `references/conflict-resolution.md`: verbatim 8-level priority hierarchy, tie-breaker matrix, `SEC-08` no-fabrication rule (full `SEC-01`–`SEC-10` registry in `research/architecture.md`), and 24 resolved conflicts (`CF-01` to `CF-24`).
-  - `references/mode-selection.md`: state machine, auto-classification rules, plain-prose override triggers across all 4 platforms, legacy `asd on`/`asd off` pause semantics held in conversation context only, and edge-case routing.
+  - `references/mode-selection.md`: state machine, auto-classification rules, plain-prose override triggers, legacy `asd on`/`asd off` pause semantics held in conversation context only, and edge-case routing.
   - `references/source-traceability.md`: audit-only compact 143-row traceability table (`STE-01` to `STE-70`, `HUM-P01` to `HUM-P26`, `HUM-W01` to `HUM-W47`) with per-source coverage metrics and hardened `score_source()` allowlist validation.
   - `examples/strict-ste.md`, `examples/natural-ste.md`, and `examples/humanized-writing.md`: mode-scoped before/after calibration examples.
 - **Byte-identical generated mirrors:** `.claude/skills/ste-humanizer/` and `.cursor/skills/ste-humanizer/` using regular file copies (zero symlinks).
@@ -27,7 +27,7 @@ Initial public release candidate of `ste-humanizer`, combining controlled techni
   - `scripts/install.sh` and `scripts/install.ps1`: cross-platform installers supporting `--platform`, `--scope`, `--target`, `--update`, `--uninstall`, `--dry-run`, and `--yes` with post-copy SHA-256 checks.
 - **Legal and attribution files:** `LICENSE` (MIT, `Copyright (c) 2026 STE Humanizer contributors`), `THIRD-PARTY-NOTICES.md` (verbatim MIT notices for `JarrodAI` and `Siqi Chen`, ASD-STE100 trademark disclaimer, citation-only references, excluded asset list), and updated `UPSTREAM.md`.
 - **Documentation and installation guides:** `README.md`, `CHANGELOG.md`, and platform guides under `installation/`.
-- **Research and evaluation records:** architecture, inventories, compatibility matrix, conflict matrix, licensing audit, source traceability matrix, and the 36-case evaluation framework under `tests/` (`tests/test-results.md` pending Stage 7 execution).
+- **Research and evaluation records:** architecture, inventories, compatibility matrix, conflict matrix, licensing audit, source traceability matrix, and the 36-case blind evaluation suite and results under `tests/` (`tests/test-results.md`: `35/36` `C4` pass, mean `4.92`, `0` hard fails, plus `swap_9` and untruncated `TC-S07`/`TC-N12` retests; LLM-evaluated using single model family `gemini-helium-high`).
 
 ### Changed
 
@@ -51,10 +51,10 @@ Initial public release candidate of `ste-humanizer`, combining controlled techni
 
 ### Compatibility
 
-- **OpenAI Codex:** `.agents/skills/ste-humanizer/` (project) and `~/.agents/skills/ste-humanizer/` (user). No `.codex/skills/` project copy generated. Classification: `Specification verified`.
-- **Google Antigravity:** `.agents/skills/ste-humanizer/` (project), `~/.gemini/config/skills/ste-humanizer/` (user App/CLI/IDE), and `~/.agents/skills/ste-humanizer/` (cross-tool). All 9 canonical files are under `24,000` bytes and `250` lines. Classification: `Specification verified`.
-- **Claude Code:** `.claude/skills/ste-humanizer/` (project) and `~/.claude/skills/ste-humanizer/` (user). Works without `$ARGUMENTS` via auto-appended `ARGUMENTS:`. Classification: `Specification verified`.
-- **Cursor:** Single-copy recommendation for consumer repos (`.agents/skills/` for portability or `.cursor/skills/` for Cloud Agent sync and Automations). Regular copies prevent Cloud Agent symlink breakage (`#174945`). Classification: `Specification verified`.
+- **OpenAI Codex:** `.agents/skills/ste-humanizer/` (project) and `~/.agents/skills/ste-humanizer/` (user). No `.codex/skills/` project copy generated. Classification: `Specification verified` and `Installation verified` (Linux `install.sh` only; transient `uvx` `skills-ref validate` returned `Valid skill`).
+- **Google Antigravity:** `.agents/skills/ste-humanizer/` (project), `~/.gemini/config/skills/ste-humanizer/` (user App/CLI/IDE), and `~/.agents/skills/ste-humanizer/` (cross-tool). All 9 canonical files are under `24,000` bytes and `250` lines. Classification: `Specification verified` and `Installation verified` (Linux `install.sh` only; transient `uvx` `skills-ref validate` returned `Valid skill`).
+- **Claude Code:** `.claude/skills/ste-humanizer/` (project) and `~/.claude/skills/ste-humanizer/` (user). Works without `$ARGUMENTS` via auto-appended `ARGUMENTS:`. Classification: `Specification verified` and `Installation verified` (Linux `install.sh` only; transient `uvx` `skills-ref validate` returned `Valid skill`).
+- **Cursor:** Single-copy recommendation for consumer repos (`.agents/skills/` for portability or `.cursor/skills/` for Cloud Agent sync and Automations). Regular copies prevent Cloud Agent symlink breakage (`#174945`). Classification: `Specification verified` and `Installation verified` (Linux `install.sh` only; transient `uvx` `skills-ref validate` returned `Valid skill`).
 
 ### Upstream Sources
 
@@ -65,7 +65,7 @@ Initial public release candidate of `ste-humanizer`, combining controlled techni
 
 - Not officially endorsed, affiliated with, or certified against ASD-STE100 Issue 9 (EU Trade Mark No. `017966390`).
 - Does not include the ~900-word ASD-STE100 Part 2 controlled dictionary (available from ASD as a free copyrighted PDF).
-- Live runtime execution on `codex`, `claude`, `cursor`/`grok`, and `agy` was not tested on the build VM because those binaries are absent; all four remain `Specification verified`.
-- Stage 7 blind 36-case evaluation results (`tests/test-results.md`) are pending execution.
+- Live runtime execution on `codex`, `claude`, `cursor`/`grok`, and `agy` was not tested on the build VM because those binaries are absent (`BLOCKED`); all four are `Specification verified` and `Installation verified` (Linux `install.sh` only; `install.ps1` statically audited; transient `uvx` `skills-ref validate` returned `Valid skill`).
+- Blind 36-case evaluation scores (`tests/test-results.md`) are LLM-evaluated using one model family (`gemini-helium-high`) for both writers and blind reviewers; cross-vendor and human spot-check calibration remain pending. Only `TC-S01` missed the `C4` threshold in the baseline (`consistency = 2.50`, mean `4.50`, `0` hard fails; genuine `[STE-23]` alias-collapse gap identified in Stage 8 audit).
 - English prose only; does not claim or guarantee AI-detector evasion.
 - Output quality and consistency vary by model, context length, and host support for reading sibling `references/` files.

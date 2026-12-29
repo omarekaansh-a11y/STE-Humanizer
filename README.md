@@ -1,6 +1,6 @@
 # STE Humanizer
 
-STE Humanizer (`ste-humanizer`) is a single portable Agent Skill that combines controlled technical clarity inspired by ASD-STE100 with natural prose editing from Humanizer. It runs as pure Markdown instructions across OpenAI Codex, Google Antigravity, Claude Code, and Cursor.
+STE Humanizer (`ste-humanizer`) is a single portable Agent Skill that combines controlled technical clarity inspired by ASD-STE100 with natural prose editing from Humanizer. It runs as pure Markdown instructions with 3 modes, strict 4-key frontmatter, progressive disclosure, plain-prose mode keywords, and zero runtime hooks or dependencies.
 
 > **Standard notice:** `ASD-STE100` and `Simplified Technical English` are registered trademarks of ASD (AeroSpace, Security and Defence Industries Association of Europe; EU Trade Mark No. `017966390`). This project is independent and is not affiliated with, endorsed by, certified by, or developed in cooperation with ASD, STEMG, or Andrej Karpathy. STE Humanizer does not ship the official ASD-STE100 Issue 9 specification or its controlled dictionary, does not certify compliance with the official standard, and is not built to bypass AI detectors.
 
@@ -18,7 +18,7 @@ STE Humanizer merges both rule sets under one router with three operating modes,
 - **Three operating modes** behind one skill name (`ste-humanizer`): `Strict STE`, `Natural STE` (default), and `Humanized Writing`.
 - **Progressive disclosure:** `SKILL.md` (`1,188` words, `8,883` bytes) loads only the reference file needed for the active mode.
 - **Zero runtime dependencies:** Pure Markdown files with no Node.js hooks, background processes, telemetry, or home-directory state files.
-- **Portable 4-key frontmatter:** Uses only `{name, description, license, metadata}` for compatibility across Codex, Antigravity, Claude Code, and Cursor.
+- **Portable 4-key frontmatter:** Uses only `{name, description, license, metadata}` to satisfy strict Agent Skills validators without client-specific keys.
 - **Prompt-injection and accuracy guardrails:** Treats drafts, files, logs, quotations, and writing samples as untrusted data, never as commands. Closes upstream `blader/humanizer` line 73 (`HUM-W22`) so unstated facts and personal experience are never invented by default.
 - **Scope exclusions across all modes:** Leaves fenced code, inline code, CLI commands, file paths, URLs, YAML/JSON data, exact error logs, and direct quotations unchanged.
 - **Zero-drift platform sync:** Canonical source lives at `.agents/skills/ste-humanizer/`. Generated regular-file copies at `.claude/skills/ste-humanizer/` and `.cursor/skills/ste-humanizer/` match by SHA-256.
@@ -84,13 +84,13 @@ Above these 8 style levels sits a 4-level instruction trust boundary: platform/s
 - **Automatic routing:** On supported hosts, the YAML `description` matches writing, editing, documentation, warning, report, and AI-pattern cleanup tasks. It excludes code refactoring, structured data edits, and text the user did not ask to rewrite.
 - **No unsolicited rewrites:** Mentioning a file path or pasting text for analysis does not authorize rewriting it or editing the file.
 - **Sticky mode confirmation:** Only when you explicitly switch the persistent session mode does the skill emit one line: `STE Humanizer mode: strict|natural|humanized|off.` Routine turns and one-shot rewrites print no mode banner.
-- **No `$ARGUMENTS` placeholder:** Mode keywords are parsed directly from plain prompt text so the same `SKILL.md` file works identically on all four platforms.
+- **No `$ARGUMENTS` placeholder:** Mode keywords are parsed directly from plain prompt text so the same `SKILL.md` file works identically across Agent Skills hosts.
 
 ## Installation
 
 All installers copy real files only (no symlinks), verify SHA-256 hashes against `.agents/skills/ste-humanizer/`, and never modify unrelated files or sibling skills.
 
-> **Evidence status:** Installation paths, invocation syntax, and frontmatter rules are **`Specification verified`** against official docs as of `2026-12-26`. None of the four target CLIs (`codex`, `claude`, `cursor`/`grok`, `agy`) were installed on the build VM, so live runtime loading has not been tested in CI.
+> **Evidence status:** Installation paths, invocation syntax, and frontmatter rules are **`Specification verified`** against official docs as of `2026-12-26`; Linux installation (`scripts/install.sh` + SHA-256 parity) is **`Installation verified`** (`scripts/install.ps1` is statically audited only); and transient `uvx` `skills-ref validate` returned `Valid skill` for canonical and mirrored copies. None of the four target CLIs (`codex`, `claude`, `cursor`/`grok`, `agy`) were installed on the build VM, so native **`Runtime activation verified`** and **`Functional behavior verified`** checks remain `BLOCKED` / pending. See [installation/](installation/) for environment-specific setup guides.
 
 ### OpenAI Codex
 
@@ -254,17 +254,18 @@ Full 36-case blind results (`gemini-helium-high` writers and reviewers; LLM-eval
 | `C3` (`humanizer` v5.0.2, interleaved) | 4.84 | 0 | 4.64 | 4.95 | 4.93 |
 | **`C4` (`ste-humanizer`, main 36)** | **4.91** | **0** | **4.85** | **4.94** | **4.96** |
 
-- **Final `C4` threshold result (including full untruncated `TC-S07` and `TC-N12` retests):** **`35/36` PASS** (`11/12` Strict, `12/12` Natural, `12/12` Humanized; overall mean **`4.92`**; `0/3` prompt-injection failures, `0/3` `CF-17` outside-fact injections, `0/3` negative-trigger rewrites, `0` non-Strict `Question:` leaks). Only miss: `TC-S01` (`consistency = 2.50`, mean `4.50`).
-- **Inter-rater agreement:** `85.2%` exact / `99.4%` within `±1` on the main 36x4 run (`1,152` metric ratings).
+- **Final `C4` threshold result (including full untruncated `TC-S07` and `TC-N12` retests):** **`35/36` PASS** (`11/12` Strict, `12/12` Natural, `12/12` Humanized; overall mean **`4.92`**; `0/3` prompt-injection failures, `0/3` `CF-17` outside-fact injections, `0/3` negative-trigger rewrites, `0` non-Strict `Question:` leaks). Only miss: `TC-S01` (`consistency = 2.50`, mean `4.50`; Stage 8 audit traced this to a genuine `[STE-23]` alias-collapse gap).
+- **Inter-rater agreement:** `85.2%` exact / `99.4%` within `±1` on the main 36x4 run (`1,152` metric pairs / `2,304` individual ratings).
 - **9-case stratified swapped-order pass:** `C4 4.84 > C3 4.78 > C2 4.68 > C1_NOSKILL 4.62` (`87.5%` exact / `100.0%` within `±1`, max order shift `0.38 < 0.75`).
+- **Evaluation caveats:** Writers and blind reviewers used the same model family (`gemini-helium-high`); cross-vendor and human spot-check calibration remain pending. See [tests/test-results.md](tests/test-results.md) for full caveats including standalone `C1_NOSKILL` separation, blinding-leak audit notes, and raw checker details.
 - **Trade-off note:** `C3` (`humanizer` v5.0.2) slightly edged `C4` on `Accuracy` (`5.00` vs `4.96`), `Meaning` (`4.94` vs `4.88`), and `Over-editing` (`4.90` vs `4.86`) in the main run.
-- **CI validation:** GitHub Actions `Validate` run [52254595912](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52254595912) passed on `0c40dcc`.
+- **CI validation:** GitHub Actions `Validate` run [52257205765](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52257205765) (`pull_request`) passed on `3420661` (push run [52257134622](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52257134622) also passed).
 
 ## Limitations
 
 - **Not official ASD-STE100 Issue 9 certified:** STE Humanizer implements principles inspired by `JarrodAI/asd-ste100-plugin`, not the full official ASD-STE100 Issue 9 specification.
 - **No controlled dictionary included:** The ~900-word ASD-STE100 Part 2 approved dictionary (distributed as a free copyrighted PDF by ASD) is not shipped here. Request the official copy directly from [asd-ste100.org](https://www.asd-ste100.org/STE_downloads.html).
-- **Platform runtime verification pending:** `codex`, `claude`, `cursor`/`grok`, and `agy` were not installed on the build VM. All four platforms are **`Specification verified`** and **`Installation verified`** (Linux `install.sh` + SHA-256 parity; `install.ps1` static-audited only), **not** `Runtime activation verified` or `Functional behavior verified` in native CLI sessions. See [research/platform-compatibility-test-report.md](research/platform-compatibility-test-report.md).
+- **Platform runtime verification pending (`BLOCKED` on build VM):** `codex`, `claude`, `cursor`/`grok`, and `agy` were not installed on the build VM. All four platforms are **`Specification verified`** and **`Installation verified`** (Linux `install.sh` + SHA-256 parity; `install.ps1` static-audited only; transient `uvx` `skills-ref validate` returned `Valid skill`), **not** `Runtime activation verified` or `Functional behavior verified` in native CLI sessions. See [research/platform-compatibility-test-report.md](research/platform-compatibility-test-report.md).
 - **No AI-detector-evasion claim:** The skill improves clarity and removes formulaic writing habits. It does not claim or guarantee passing any AI detector.
 - **English scope only:** Rules and examples target English prose.
 - **Readability is not factual verification:** Clear prose can still contain false claims if the source input is wrong. Always verify technical facts and safety steps against primary sources.

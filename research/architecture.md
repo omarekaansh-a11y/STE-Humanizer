@@ -342,7 +342,7 @@ There are exactly **three writing modes**, plus one legacy compatibility **pause
 - **`strict` — Strict STE:** Procedures, runbooks, warnings, cautions, error messages, bug/observation reports, agent-to-agent instructions, technical compliance reports.
 - **`natural` — Natural STE (default):** Everyday chat, explanations, planning, status updates, Q&A, code review commentary.
 - **`humanized` — Humanized Writing:** Essays, emails, blog posts, articles, READMEs, marketing/product prose, social posts, personal/creative writing, AI-tell removal passes.
-- **`off` (paused, escape hatch only):** Disables style rewriting for compatibility with upstream `"asd off"` / `"stop asd-ste100"` / `"normal mode"` commands. Trust boundary and factual accuracy invariants (`SEC-01`–`SEC-10`, `PRI-01`–`PRI-04`) **remain active** even when paused.
+- **`off` (paused, escape hatch only):** Disables style rewriting for compatibility with upstream `"asd off"` / `"stop asd-ste100"` / `"normal mode"` commands. Trust boundary and factual accuracy invariants (`SEC-01`–`SEC-10`, Levels 1–3 of the 8-level priority hierarchy) **remain active** even when paused.
 
 ```mermaid
 stateDiagram-v2

@@ -11,10 +11,10 @@ Executive status report covering the full research, architecture, implementation
 | **Repository** | `omarekaansh-a11y/STE-Humanizer` (`https://github.com/omarekaansh-a11y/STE-Humanizer.git`) |
 | **Active branch** | `feat/implementation-swarm` |
 | **Target base** | `main` (at `1e35bb2`, PR #1 squash-merged) |
-| **PR status** | To be filled by coordinator upon opening PR (`feat/implementation-swarm` -> `main`) |
+| **PR status** | [PR #2](https://github.com/omarekaansh-a11y/STE-Humanizer/pull/2) (`OPEN`, unmerged pending external-host decision) |
 | **Release tag status** | **Not tagged.** `CHANGELOG.md` `[1.0.0]` is a planned release candidate, not a published release. |
-| **Latest CI run** | GitHub Actions `Validate` run [`52254595912`](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52254595912) on `0c40dcc` (`conclusion: success`) |
-| **Current working tree** | `0c40dcc` plus uncommitted Phase 5 to 7 doc/script/test updates (`10` modified files, `6` new report files including this file) |
+| **Latest CI run** | GitHub Actions `Validate` run [`52257205765`](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52257205765) (PR #2) & [`52257134622`](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52257134622) (push) on `3420661` (`success`) |
+| **Current stage** | Stage 8 hardening applied on top of `3420661`; see [stage8-report.md](stage8-report.md) |
 
 ---
 
@@ -66,7 +66,7 @@ No credit is awarded for untested external CLI runtimes (`0/15` points), so this
 
 ## 5. Commits Summary (`feat/implementation-swarm` vs `main` at `1e35bb2`)
 
-`7` commits are currently ahead of `main` (plus uncommitted Phase 5 to 7 updates in the working tree):
+`10` commits ahead of `main` at `3420661` (plus Stage 8 hardening commits):
 
 | Commit | Summary |
 | --- | --- |

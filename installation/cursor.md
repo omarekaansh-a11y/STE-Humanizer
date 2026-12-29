@@ -142,6 +142,8 @@ Use the repository scripts to copy real files and verify SHA-256 digests against
 .\scripts\install.ps1 -Platform cursor -Scope user
 ```
 
+> **Evidence note:** `scripts/install.sh` was executed on the Linux build VM (`Installation verified`). `scripts/install.ps1` is statically audited only because `pwsh` was not installed on the build VM.
+
 Add `--yes` (Bash) or `-Yes` (PowerShell) for non-interactive replacement when a previous copy already exists.
 
 ### Option F: Community `npx skills` CLI (Optional)

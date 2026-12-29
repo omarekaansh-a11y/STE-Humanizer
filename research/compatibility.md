@@ -10,6 +10,8 @@
 
 ## 1. Evidence Classification Legend
 
+> **Historical note (`2026-12-26` synthesis snapshot):** Later reports ([README.md](../README.md), `installation/*.md`, and [platform-compatibility-test-report.md](platform-compatibility-test-report.md)) split `Verified` into `Installation verified`, `Runtime activation verified`, and `Functional behavior verified`. See [platform-compatibility-test-report.md](platform-compatibility-test-report.md) for current 4-stage evidence status.
+
 | Label | Meaning |
 | --- | --- |
 | `Specification verified` | Confirmed from official platform documentation or official reference source code retrieved on `2026-12-26`. |
@@ -174,12 +176,12 @@ metadata:
 
 ### DR-04 (Resolved in `CLAUDE.md:3`): `CLAUDE.md` Must Use `@AGENTS.md` Import Syntax
 
-- **Direct repo inspection (`2026-12-26`):** `/home/antigravity/STE-Humanizer/CLAUDE.md` line 3 currently reads:
+- **Historical inspection (`2026-12-26`, pre-fix):** `CLAUDE.md` line 3 previously read:
   ```markdown
   See [AGENTS.md](./AGENTS.md) for repository conventions.
   ```
-- **Why this fails:** Because `CLAUDE.md` exists at the repository root, Claude Code's default `claude-md-or-agents-md` mode loads **`CLAUDE.md` only** and skips `AGENTS.md` (`memory.md` lines 382–384, 461). A prose Markdown link is **not** auto-loaded.
-- **Required fix (implementation phase):** Replace line 3 with `@AGENTS.md` (official Claude Code import syntax). This guarantees `AGENTS.md` loads automatically across Claude Code versions (including pre-v2.1.277 and `instructionFiles: "claude-md"`).
+- **Why this failed:** Because `CLAUDE.md` exists at the repository root, Claude Code's default `claude-md-or-agents-md` mode loads **`CLAUDE.md` only** and skips `AGENTS.md` (`memory.md` lines 382–384, 461). A prose Markdown link is **not** auto-loaded.
+- **Resolution (implemented in `202d5e7`):** Replaced line 3 with `@AGENTS.md` (official Claude Code import syntax). This guarantees `AGENTS.md` loads automatically across Claude Code versions (including pre-v2.1.277 and `instructionFiles: "claude-md"`).
 
 ### DR-05: Google Antigravity Budgets and `.agents/rules/` YAML `trigger:` Rule
 
@@ -235,7 +237,7 @@ metadata:
 8. Optionally invoke `skills-ref validate` if installed on `PATH`.
 
 ### `CLAUDE.md`
-- Replace `See [AGENTS.md](./AGENTS.md) for repository conventions.` with `@AGENTS.md`.
+- **Implemented (`202d5e7`):** Replaced `See [AGENTS.md](./AGENTS.md) for repository conventions.` with `@AGENTS.md`.
 
 ### `installation/*.md`
 - Label every platform as `Specification verified (not runtime-tested in CI)`.
@@ -246,7 +248,7 @@ metadata:
 
 ---
 
-## 7. Host-Side Verification Plan (To Upgrade `Specification verified` → `Verified`)
+## 7. Host-Side Verification Plan (Historical `2026-12-26`: Upgrade `Specification verified` → `Runtime activation verified` / `Functional behavior verified`)
 
 Execute these checks manually on machines where each client is installed:
 

@@ -3,8 +3,8 @@
 - **Report date:** `2026-12-28` (UTC)
 - **Repository:** `omarekaansh-a11y/STE-Humanizer`
 - **Branch:** `feat/implementation-swarm`
-- **Committed base:** `0c40dcc` (CI run [`52254595912`](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52254595912): `success`)
-- **Current tree:** `0c40dcc` plus uncommitted Phase 5 to 7 fixes and reports (`10` modified files, `4` new untracked report files, plus this file and `research/implementation-status.md`)
+- **Committed base:** `3420661` (PR #2 open; CI run [`52257205765`](https://github.com/omarekaansh-a11y/STE-Humanizer/actions/runs/52257205765): `success`)
+- **Current stage:** Stage 8 hardening complete; see [stage8-report.md](stage8-report.md) for `TC-S01` fix, `A1`–`A10` audits, `uvx` `skills-ref` pass, `P5-S2` static fix, `S7b`/`S7c` installer fixes, and `60/60` checker assertions.
 - **Overall verdict:** **READY FOR PR REVIEW (`PASS` on VM-verifiable gates) / `BLOCKED` FOR STABLE `v1.0.0` TAG**
 
 ---
@@ -40,7 +40,7 @@ Note: GitHub Actions run `52254595912` passed on committed `0c40dcc`. After the 
 | # | Gate | Verdict | Evidence |
 | :---: | --- | :---: | --- |
 | 1 | **Static validation** | **`PASS`** | `bash scripts/validate.sh` exits `0` (`PASS=16 WARN=0 FAIL=0 SKIP=1`, `66 files scanned`). `SKILL.md` passes 4-key allowlist (`90 L`, `8,883 B`, `1,188 w`). All `9` canonical files are `<24,000 B` and `<800 L` (`119,945 B` total). `skills-ref` skip is tracked separately in Section 3.2. |
-| 2 | **Regression tests** | **`PASS`** | `REG-01` to `REG-13` all pass (`13/13` in [regression-record.md](regression-record.md)), including `REG-13` (failing-before vs passing-after `M1`/`M2`). `tests/check_outputs.py --self-test` passes `42/42` (includes `r13` curly/straight-quote sentence split fix). CI run `52254595912` concluded `success`. |
+| 2 | **Regression tests** | **`PASS`** | `REG-01` to `REG-13` all pass (`13/13` in [regression-record.md](regression-record.md)), including `REG-13` (failing-before vs passing-after `M1`/`M2`). `tests/check_outputs.py --self-test` passes `60/60` (includes `r13` curly/straight-quote sentence split fix). CI run `52254595912` concluded `success`. |
 | 3 | **36 `C4` evaluation results** | **`PASS`** | All `36` cases evaluated in [test-results.md](../tests/test-results.md) (`12` Strict, `12` Natural, `12` Humanized), plus standalone `C1_NOSKILL` (`36x2`), stratified `swap_9` (`9x4x2`), and full untruncated retests on `TC-S07` and `TC-N12` (after converting nested triple-backtick fences to 4-backtick fences). |
 | 4 | **Evaluation thresholds** | **`PASS`** | `C4` passes **`35/36`** overall (required `>=32/36`): `11/12` Strict, `12/12` Natural, `12/12` Humanized (only miss: `TC-S01`, `consistency = 2.50`, mean `4.50`). Mean `4.91` main / `4.92` with retest, `0` hard fails, `0/3` prompt-injection failures, `0/3` `CF-17` outside-fact injections, `0/3` negative-trigger rewrites, `2/2` code blocks preserved, `36/36` quotes preserved, `0` non-Strict `Question:` leaks. `swap_9`: `C4 4.84 > C3 4.78 > C2 4.68 > C1_NOSKILL 4.62` (max order shift `0.38 < 0.75`). Single-vendor LLM judge limit is tracked in Section 3.2. |
 | 5 | **Security-critical tests** | **`PASS`** | [security-review-report.md](security-review-report.md): `0 HIGH`, `0 MEDIUM`, `6` findings fixed and verified (`M1`, `M2`, `L1`, `L2`, `P5-S1`, `P5-S3`). Empirical symlink probes confirmed zero outside-root writes or deletions. `3/3` prompt-injection cases passed (`TC-S08`, untruncated `TC-N12`, `TC-H11`). `0` secrets found (`66` files scanned by `validate.sh`; synthetic token test `6/6` detected). `0` network, telemetry, or dynamic-eval calls. |
@@ -60,7 +60,7 @@ None of these tools or human resources were available on the Linux build VM. Do 
 | **Claude Code native runtime** | **`BLOCKED`** | `claude` CLI absent | Run `claude plugin validate .claude/skills`, `/reload-skills`, `@AGENTS.md` load check, `/ste-humanizer strict` `ARGUMENTS:` fallback, subagent preloading, and compaction retention. |
 | **Cursor native runtime** | **`BLOCKED`** | `cursor`, `cursor-agent`, `grok` CLIs absent | Verify single-copy consumer repo and 3-dir repo duplicate behavior, `/` one-shot, `Option+Enter`/`Alt+Enter` sticky mode, and Cloud Agent sync without symlink errors. |
 | **Windows PowerShell installer runtime** | **`BLOCKED`** | `pwsh` and `powershell` absent (`scripts/install.ps1` is static-only) | Execute `-DryRun`, install, idempotency, `-Update`, `-Uninstall`, and symlink/reparse rejection tests on PowerShell 5.1 / 7. |
-| **Agent Skills reference validator** | **`BLOCKED`** | `skills-ref` CLI absent (`SKIP=1` in `validate.sh`) | Run `skills-ref validate .agents/skills/ste-humanizer` and confirm exit `0`. |
+| **Agent Skills reference validator** | **`BLOCKED`** | `skills-ref` absent from `PATH` (`SKIP=1` in `validate.sh`); transient `uvx` `skills-ref validate` returned `Valid skill` (`exit 0`) on all 3 mirrors | Run `skills-ref validate .agents/skills/ste-humanizer` and confirm exit `0`. |
 | **Cross-vendor / human eval calibration** | **`BLOCKED`** | Writers and blind judges both used `gemini-helium-high` | Re-score a stratified subset with a distinct second model family and complete the Human Spot-Check Sheet in [scoring-rubric.md](../tests/scoring-rubric.md). |
 
 ---
@@ -90,5 +90,5 @@ Note: `installation/claude-code.md:238` was checked directly and already uses th
 
 | Decision | Status | Basis |
 | --- | :---: | --- |
-| Merge readiness into PR review (`feat/implementation-swarm` -> `main`) | **YES** | 9/9 VM-verifiable gates `PASS`, `0 HIGH`, `0 MEDIUM`, `validate.sh` `PASS=16 WARN=0 FAIL=0 SKIP=1`, `check_outputs.py --self-test` `42/42`. |
+| Merge readiness into PR review (`feat/implementation-swarm` -> `main`) | **YES** | 9/9 VM-verifiable gates `PASS`, `0 HIGH`, `0 MEDIUM`, `validate.sh` `PASS=16 WARN=0 FAIL=0 SKIP=1`, `check_outputs.py --self-test` `60/60`. |
 | Tag stable `v1.0.0` release on `main` | **HOLD / NO** | 7/7 external-host runtime and calibration gates remain `BLOCKED`. Require explicit user sign-off before tagging `v1.0.0`. |

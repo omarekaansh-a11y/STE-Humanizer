@@ -79,6 +79,8 @@ Run the installer from the root of your `STE-Humanizer` clone. Both scripts copy
 ./scripts/install.ps1 -Platform codex -Scope user
 ```
 
+> **Evidence note:** `scripts/install.sh` was executed on the Linux build VM (`Installation verified`). `scripts/install.ps1` is statically audited only because `pwsh` was not installed on the build VM.
+
 Add `--yes` (Bash) or `-Yes` (PowerShell) in non-interactive automation to skip confirmation prompts.
 
 > Note: When `--target` points to the `STE-Humanizer` repository itself, the script skips copying because `.agents/skills/ste-humanizer/` is already the canonical source.
@@ -267,7 +269,7 @@ Restart Codex to apply the change.
 | Skill descriptions are shortened or a skill is omitted with a warning | Skill catalog exceeds 2% of context window (or 8,000 chars). | Remove unused skills, or set `skills.max_context_tokens` (positive integer up to `10000`) in `~/.codex/config.toml`. |
 | Codex desktop app does not index `~/.agents/skills/` | Community-reported desktop indexing drift ([openai/codex#28505](https://github.com/openai/codex/issues/28505)). | Restart the desktop app, or use project-scope `.agents/skills/ste-humanizer/`. |
 | Codex Cloud does not list repo skills | Community-reported gap for repo `.agents/skills/` ([openai/codex#52266](https://github.com/openai/codex/issues/52266)). | Check your Codex Cloud version or consider plugin packaging if cloud tasks require it. |
-| `quick_validate.py` fails on custom edits | Codex's `quick_validate.py` rejects `compatibility:` and top-level `version:`. | Keep only the 4-key frontmatter allowlist: `name`, `description`, `license`, and `metadata` (with quoted string values). |
+| `quick_validate.py` fails on custom edits | Codex's `quick_validate.py` rejects `compatibility:` and top-level `version:`. (It permits `allowed-tools:`, which `ste-humanizer` omits for cross-tool portability and least privilege.) | Keep only the 4-key frontmatter allowlist: `name`, `description`, `license`, and `metadata` (with quoted string values). |
 
 ---
 
@@ -279,7 +281,7 @@ Restart Codex to apply the change.
 - **Build VM check (2026-12-26):** `codex` was not installed on the build VM.
 - Discovery paths, frontmatter constraints, invocation syntax, and CLI `0.176.0+` behavior are verified against official OpenAI documentation and `openai/codex` `main` source files. GitHub issue behaviors are community-reported and were not reproduced at runtime here.
 
-### Host-Side Smoke Tests (To Upgrade to `Verified`)
+### Host-Side Smoke Tests (to Upgrade from `Specification verified` / `Installation verified` to `Runtime activation verified` & `Functional behavior verified`)
 
 Run these checks on a machine with `codex` installed:
 

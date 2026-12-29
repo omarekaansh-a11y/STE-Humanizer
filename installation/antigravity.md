@@ -333,7 +333,7 @@ In the Antigravity App, rules and agent skills (pure Markdown) **do** load witho
 - **Overall status:** `Specification verified (not runtime-tested in CI)`.
 - **Build VM limitations observed on `2026-12-26`:**
   - `agy`, `antigravity`, and `gemini` CLI binaries are **not** installed on the build VM, so `/skills`, `/skills reload`, and `agy plugin validate` could not be executed.
-  - This environment's `list_skills` tool timed out with `context deadline exceeded`, so live `/` menu resolution could not be verified automatically.
+  - Historically on `2026-12-26`, this environment's `list_skills` tool timed out with `context deadline exceeded`. On `2026-12-29`, Stage 8 verification (`A1`) confirmed `list_skills` succeeded and returned the live skill catalog without `ste-humanizer` because this repository is outside the active mounted workspace.
   - `~/.gemini/config/`, `~/.gemini/antigravity/`, and `~/.agents/` do not exist on the build VM. The build VM stores 58 preinstalled skills under `~/.gemini/skills/` with `~/.gemini/.skills-sync-manifest.json` in the parent directory (56 of 58 include `disable-model-invocation: true`; 1 of 58 exceeds `24,000` bytes and `500` lines).
 - **Documented behavior (`Specification verified`):** All discovery paths, precedence rules, budgets, slash-command chaining, Remote Agents limits, and `agy` commands in this guide come from official Antigravity documentation retrieved on `2026-12-26` (see [antigravity-compatibility.md](../research/antigravity-compatibility.md)).
 
