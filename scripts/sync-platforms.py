@@ -233,99 +233,103 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    root = args.root.resolve()
-    canonical_dir = root / CANONICAL_REL
+    try:
+        root = args.root.resolve()
+        canonical_dir = root / CANONICAL_REL
 
-    canon_sym = find_path_symlink(root, CANONICAL_REL)
-    if canon_sym is not None:
-        print(f"ERROR: Canonical source path must not contain symlinks: {canon_sym}", file=sys.stderr)
-        return 1
-
-    if canonical_dir.is_symlink():
-        print(f"ERROR: Canonical source must not be a symlink: {canonical_dir}", file=sys.stderr)
-        return 1
-
-    if not canonical_dir.is_dir():
-        print(f"ERROR: Canonical source directory not found: {canonical_dir}", file=sys.stderr)
-        return 1
-
-    canonical_files, canonical_symlinks, _ = scan_tree(canonical_dir)
-    if canonical_symlinks:
-        print("ERROR: Symlinks are forbidden inside canonical skill directory:", file=sys.stderr)
-        for sym in sorted(canonical_symlinks):
-            print(f"  - {CANONICAL_REL.as_posix()}/{sym}", file=sys.stderr)
-        return 1
-
-    if not canonical_files:
-        print(f"ERROR: Canonical source directory is empty: {canonical_dir}", file=sys.stderr)
-        return 1
-
-    if args.check:
-        drift_found = False
-        print(f"Checking platform mirrors against {CANONICAL_REL.as_posix()}/ ({len(canonical_files)} files)")
-        for target_rel in TARGET_RELS:
-            target_sym = find_path_symlink(root, target_rel)
-            if target_sym is not None:
-                drift_found = True
-                print(
-                    f"FAIL: Symlink forbidden in path for {target_rel.as_posix()}/: {target_sym}",
-                    file=sys.stderr,
-                )
-                continue
-            target_dir = root / target_rel
-            missing, extra, modified, symlinks = compare_target(canonical_files, target_dir)
-            if not (missing or extra or modified or symlinks):
-                print(f"PASS: {target_rel.as_posix()}/ matches canonical ({len(canonical_files)} files, SHA-256 verified)")
-                continue
-
-            drift_found = True
-            print(f"FAIL: Drift detected in {target_rel.as_posix()}/", file=sys.stderr)
-            for sym in symlinks:
-                print(f"  SYMLINK : {sym}", file=sys.stderr)
-            for rel in missing:
-                print(f"  MISSING : {rel}", file=sys.stderr)
-            for rel in modified:
-                print(f"  MODIFIED: {rel}", file=sys.stderr)
-            for rel in extra:
-                print(f"  EXTRA   : {rel}", file=sys.stderr)
-
-        return 1 if drift_found else 0
-
-    for target_rel in TARGET_RELS:
-        target_sym = find_path_symlink(root, target_rel)
-        if target_sym is not None:
-            print(f"ERROR: Refusing to sync through symlink path component: {target_sym}", file=sys.stderr)
+        canon_sym = find_path_symlink(root, CANONICAL_REL)
+        if canon_sym is not None:
+            print(f"ERROR: Canonical source path must not contain symlinks: {canon_sym}", file=sys.stderr)
             return 1
 
-    mode_label = "Dry-run sync" if args.dry_run else "Syncing"
-    print(f"{mode_label} from {CANONICAL_REL.as_posix()}/ ({len(canonical_files)} files)")
-    for target_rel in TARGET_RELS:
-        target_dir = root / target_rel
-        print(f"Target: {target_rel.as_posix()}/")
-        counts = sync_target(canonical_dir, canonical_files, target_dir, dry_run=args.dry_run)
-        if not any(counts.values()):
-            print("  Already in sync.")
-        else:
-            print(
-                f"  Summary: copied={counts['copied']} updated={counts['updated']} "
-                f"removed={counts['removed']} unlinked_symlinks={counts['unlinked_symlinks']}"
-            )
+        if canonical_dir.is_symlink():
+            print(f"ERROR: Canonical source must not be a symlink: {canonical_dir}", file=sys.stderr)
+            return 1
 
-    if not args.dry_run:
-        # Post-sync verification guarantees exact SHA-256 parity.
+        if not canonical_dir.is_dir():
+            print(f"ERROR: Canonical source directory not found: {canonical_dir}", file=sys.stderr)
+            return 1
+
+        canonical_files, canonical_symlinks, _ = scan_tree(canonical_dir)
+        if canonical_symlinks:
+            print("ERROR: Symlinks are forbidden inside canonical skill directory:", file=sys.stderr)
+            for sym in sorted(canonical_symlinks):
+                print(f"  - {CANONICAL_REL.as_posix()}/{sym}", file=sys.stderr)
+            return 1
+
+        if not canonical_files:
+            print(f"ERROR: Canonical source directory is empty: {canonical_dir}", file=sys.stderr)
+            return 1
+
+        if args.check:
+            drift_found = False
+            print(f"Checking platform mirrors against {CANONICAL_REL.as_posix()}/ ({len(canonical_files)} files)")
+            for target_rel in TARGET_RELS:
+                target_sym = find_path_symlink(root, target_rel)
+                if target_sym is not None:
+                    drift_found = True
+                    print(
+                        f"FAIL: Symlink forbidden in path for {target_rel.as_posix()}/: {target_sym}",
+                        file=sys.stderr,
+                    )
+                    continue
+                target_dir = root / target_rel
+                missing, extra, modified, symlinks = compare_target(canonical_files, target_dir)
+                if not (missing or extra or modified or symlinks):
+                    print(f"PASS: {target_rel.as_posix()}/ matches canonical ({len(canonical_files)} files, SHA-256 verified)")
+                    continue
+
+                drift_found = True
+                print(f"FAIL: Drift detected in {target_rel.as_posix()}/", file=sys.stderr)
+                for sym in symlinks:
+                    print(f"  SYMLINK : {sym}", file=sys.stderr)
+                for rel in missing:
+                    print(f"  MISSING : {rel}", file=sys.stderr)
+                for rel in modified:
+                    print(f"  MODIFIED: {rel}", file=sys.stderr)
+                for rel in extra:
+                    print(f"  EXTRA   : {rel}", file=sys.stderr)
+
+            return 1 if drift_found else 0
+
         for target_rel in TARGET_RELS:
             target_sym = find_path_symlink(root, target_rel)
             if target_sym is not None:
-                print(f"ERROR: Symlink forbidden in path for {target_rel.as_posix()}/: {target_sym}", file=sys.stderr)
+                print(f"ERROR: Refusing to sync through symlink path component: {target_sym}", file=sys.stderr)
                 return 1
-            target_dir = root / target_rel
-            missing, extra, modified, symlinks = compare_target(canonical_files, target_dir)
-            if missing or extra or modified or symlinks:
-                print(f"ERROR: Post-sync verification failed for {target_rel.as_posix()}/", file=sys.stderr)
-                return 1
-        print("OK: All platform mirrors verified byte-identical (SHA-256).")
 
-    return 0
+        mode_label = "Dry-run sync" if args.dry_run else "Syncing"
+        print(f"{mode_label} from {CANONICAL_REL.as_posix()}/ ({len(canonical_files)} files)")
+        for target_rel in TARGET_RELS:
+            target_dir = root / target_rel
+            print(f"Target: {target_rel.as_posix()}/")
+            counts = sync_target(canonical_dir, canonical_files, target_dir, dry_run=args.dry_run)
+            if not any(counts.values()):
+                print("  Already in sync.")
+            else:
+                print(
+                    f"  Summary: copied={counts['copied']} updated={counts['updated']} "
+                    f"removed={counts['removed']} unlinked_symlinks={counts['unlinked_symlinks']}"
+                )
+
+        if not args.dry_run:
+            # Post-sync verification guarantees exact SHA-256 parity.
+            for target_rel in TARGET_RELS:
+                target_sym = find_path_symlink(root, target_rel)
+                if target_sym is not None:
+                    print(f"ERROR: Symlink forbidden in path for {target_rel.as_posix()}/: {target_sym}", file=sys.stderr)
+                    return 1
+                target_dir = root / target_rel
+                missing, extra, modified, symlinks = compare_target(canonical_files, target_dir)
+                if missing or extra or modified or symlinks:
+                    print(f"ERROR: Post-sync verification failed for {target_rel.as_posix()}/", file=sys.stderr)
+                    return 1
+            print("OK: All platform mirrors verified byte-identical (SHA-256).")
+
+        return 0
+    except OSError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

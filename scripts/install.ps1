@@ -73,37 +73,43 @@ if ($Help) {
     exit 0
 }
 
+$IsWinOS = [System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT
+
 if ([string]::IsNullOrWhiteSpace($Platform)) {
-    Write-Error "Parameter -Platform is required. Expected: codex, antigravity, claude, cursor, or all."
+    [Console]::Error.WriteLine("ERROR: Parameter -Platform is required. Expected: codex, antigravity, claude, cursor, or all.")
     exit 2
 }
 
 if ($Update -and $Uninstall) {
-    Write-Error "Parameters -Update and -Uninstall cannot be used together."
+    [Console]::Error.WriteLine("ERROR: Parameters -Update and -Uninstall cannot be used together.")
     exit 2
 }
 
 if ($Scope -eq "user" -and -not [string]::IsNullOrWhiteSpace($Target)) {
-    Write-Error "Parameter -Target applies only to -Scope project."
+    [Console]::Error.WriteLine("ERROR: Parameter -Target applies only to -Scope project.")
     exit 2
 }
 
 $SkillName = "ste-humanizer"
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $CanonicalSrc = Join-Path (Join-Path (Join-Path $RepoRoot ".agents") "skills") $SkillName
 
 if ($Scope -eq "project") {
     if ([string]::IsNullOrWhiteSpace($Target)) {
         $BaseDir = (Resolve-Path -LiteralPath (Get-Location).ProviderPath).Path.TrimEnd('\', '/')
     }
-    elseif (Test-Path -LiteralPath $Target) {
+    elseif (Test-Path -LiteralPath $Target -PathType Container) {
         $BaseDir = (Resolve-Path -LiteralPath $Target).Path.TrimEnd('\', '/')
+    }
+    elseif (Test-Path -LiteralPath $Target) {
+        [Console]::Error.WriteLine("ERROR: Target project path is not a directory: $Target")
+        exit 1
     }
     elseif ($DryRun) {
         $BaseDir = $Target.TrimEnd('\', '/')
     }
     else {
-        Write-Error "Target project directory does not exist: $Target"
+        [Console]::Error.WriteLine("ERROR: Target project directory does not exist: $Target")
         exit 1
     }
 }
@@ -113,7 +119,7 @@ else {
         $BaseDir = $HOME
     }
     if ([string]::IsNullOrWhiteSpace($BaseDir)) {
-        Write-Error "Unable to determine user home directory."
+        [Console]::Error.WriteLine("ERROR: Unable to determine user home directory.")
         exit 1
     }
     if (Test-Path -LiteralPath $BaseDir) {
@@ -122,6 +128,76 @@ else {
     else {
         $BaseDir = $BaseDir.TrimEnd('\', '/')
     }
+}
+
+function Resolve-RealPath {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $full = [System.IO.Path]::GetFullPath($Path)
+    $parts = New-Object System.Collections.Generic.List[string]
+    $cur = $full
+    $hops = 0
+    while ($hops -lt 16) {
+        $pathRoot = [System.IO.Path]::GetPathRoot($cur)
+        $isRoot = if ($IsWinOS) { $cur -ieq $pathRoot } else { $cur -ceq $pathRoot }
+        if ($isRoot) {
+            break
+        }
+        $curTrim = $cur.TrimEnd('\', '/')
+        if (Test-Path -LiteralPath $curTrim) {
+            try {
+                $item = Get-Item -LiteralPath $curTrim -Force -ErrorAction Stop
+                if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                    $resolved = $null
+                    $linkProp = $item.PSObject.Properties['LinkTarget']
+                    if ($null -ne $linkProp -and -not [string]::IsNullOrWhiteSpace([string]$linkProp.Value)) {
+                        $resolved = [string]$linkProp.Value
+                    }
+                    else {
+                        $targetProp = $item.PSObject.Properties['Target']
+                        if ($null -ne $targetProp -and $null -ne $targetProp.Value) {
+                            $tv = if ($targetProp.Value -is [System.Array]) {
+                                if ($targetProp.Value.Count -gt 0) { [string]$targetProp.Value[0] } else { $null }
+                            }
+                            else {
+                                [string]$targetProp.Value
+                            }
+                            if (-not [string]::IsNullOrWhiteSpace($tv)) {
+                                $resolved = $tv
+                            }
+                        }
+                    }
+                    if ($null -ne $resolved) {
+                        if (-not [System.IO.Path]::IsPathRooted($resolved)) {
+                            $parent = Split-Path -Path $curTrim -Parent
+                            $resolved = Join-Path $parent $resolved
+                        }
+                        $cur = [System.IO.Path]::GetFullPath($resolved)
+                        $hops++
+                        continue
+                    }
+                }
+            }
+            catch {
+                # Fall through to parent walk when link metadata is unavailable.
+            }
+        }
+        $parentDir = Split-Path -Path $curTrim -Parent
+        $sameParent = if ($IsWinOS) { $parentDir -ieq $curTrim } else { $parentDir -ceq $curTrim }
+        if ([string]::IsNullOrEmpty($parentDir) -or $sameParent) {
+            break
+        }
+        $parts.Insert(0, (Split-Path -Path $curTrim -Leaf))
+        $cur = $parentDir
+    }
+    $acc = $cur
+    foreach ($p in $parts) {
+        $acc = Join-Path $acc $p
+    }
+    $out = [System.IO.Path]::GetFullPath($acc).TrimEnd('\', '/')
+    if ([string]::IsNullOrEmpty($out)) {
+        return [string][System.IO.Path]::DirectorySeparatorChar
+    }
+    return $out
 }
 
 function Test-IsReparsePoint {
@@ -145,8 +221,7 @@ function Assert-NoPathReparsePoints {
     }
     $targetFull = [System.IO.Path]::GetFullPath($TargetPath).TrimEnd('\', '/')
     $prefix = if ($baseFull.EndsWith([string]$sep)) { $baseFull } else { $baseFull + $sep }
-    $isWin = [System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT
-    $cmp = if ($isWin) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+    $cmp = if ($IsWinOS) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
     if (-not $targetFull.StartsWith($prefix, $cmp)) {
         throw "Destination escapes base root ($baseFull): $TargetPath"
     }
@@ -199,7 +274,7 @@ function Confirm-Action {
         return $true
     }
     if (-not [Environment]::UserInteractive) {
-        Write-Error "Confirmation required in non-interactive mode. Re-run with -Yes (or -Update for installs)."
+        [Console]::Error.WriteLine("ERROR: Confirmation required in non-interactive mode. Re-run with -Yes (or -Update for installs).")
         return $false
     }
     $reply = Read-Host "$Prompt [y/N]"
@@ -270,16 +345,18 @@ foreach ($dest in $Dests) {
 }
 
 $CanonFull = [System.IO.Path]::GetFullPath($CanonicalSrc).TrimEnd('\', '/')
+$CanonReal = Resolve-RealPath -Path $CanonicalSrc
 
 if ($Uninstall) {
     foreach ($dest in $Dests) {
-        $destFull = [System.IO.Path]::GetFullPath($dest).TrimEnd('\', '/')
-        if ($destFull -ieq $CanonFull) {
-            Write-Error "Refusing to uninstall canonical source directory: $dest"
+        $destReal = Resolve-RealPath -Path $dest
+        $isCanon = if ($IsWinOS) { $destReal -ieq $CanonReal } else { $destReal -ceq $CanonReal }
+        if ($isCanon) {
+            [Console]::Error.WriteLine("ERROR: Refusing to uninstall canonical source directory: $dest")
             exit 1
         }
         if (Test-IsReparsePoint -Path $dest) {
-            Write-Error "Refusing to recursively uninstall symlink/junction target: $dest"
+            [Console]::Error.WriteLine("ERROR: Refusing to recursively uninstall symlink/junction target: $dest")
             exit 1
         }
         if (-not (Test-Path -LiteralPath $dest)) {
@@ -287,7 +364,14 @@ if ($Uninstall) {
             continue
         }
         if (-not (Test-Path -LiteralPath $dest -PathType Container)) {
-            Write-Error "Destination exists and is not a directory: $dest"
+            [Console]::Error.WriteLine("ERROR: Destination exists and is not a directory: $dest")
+            exit 1
+        }
+        try {
+            Assert-NoSymlinks -RootPath $dest
+        }
+        catch {
+            [Console]::Error.WriteLine("ERROR: Refusing to recursively uninstall directory containing symlink/junction or unreadable entry: $($_.Exception.Message)")
             exit 1
         }
         if ($DryRun) {
@@ -306,26 +390,27 @@ if ($Uninstall) {
 # Validate canonical source before installing/updating.
 Assert-NoPathReparsePoints -BasePath $RepoRoot -TargetPath $CanonicalSrc
 if (-not (Test-Path -LiteralPath $CanonicalSrc -PathType Container)) {
-    Write-Error "Canonical skill source directory not found: $CanonicalSrc"
+    [Console]::Error.WriteLine("ERROR: Canonical skill source directory not found: $CanonicalSrc")
     exit 1
 }
 Assert-NoSymlinks -RootPath $CanonicalSrc
 $SrcManifest = Get-TreeManifest -RootPath $CanonicalSrc
 if ([string]::IsNullOrEmpty($SrcManifest)) {
-    Write-Error "Canonical skill source directory is empty: $CanonicalSrc"
+    [Console]::Error.WriteLine("ERROR: Canonical skill source directory is empty: $CanonicalSrc")
     exit 1
 }
 
 $BackupRoot = ""
 
 foreach ($dest in $Dests) {
-    $destFull = [System.IO.Path]::GetFullPath($dest).TrimEnd('\', '/')
-    if ($destFull -ieq $CanonFull) {
+    $destReal = Resolve-RealPath -Path $dest
+    $isCanon = if ($IsWinOS) { $destReal -ieq $CanonReal } else { $destReal -ceq $CanonReal }
+    if ($isCanon) {
         Write-Output "OK: Skipping canonical source directory (already in place): $dest"
         continue
     }
     if (Test-IsReparsePoint -Path $dest) {
-        Write-Error "Destination is a symlink/junction (symlinks are forbidden): $dest"
+        [Console]::Error.WriteLine("ERROR: Destination is a symlink/junction (symlinks are forbidden): $dest")
         exit 1
     }
 
@@ -333,23 +418,27 @@ foreach ($dest in $Dests) {
 
     if (Test-Path -LiteralPath $dest) {
         if (-not (Test-Path -LiteralPath $dest -PathType Container)) {
-            Write-Error "Destination exists and is not a directory: $dest"
+            [Console]::Error.WriteLine("ERROR: Destination exists and is not a directory: $dest")
             exit 1
         }
 
-        $matches = $false
+        # Fail closed on inner symlinks/junctions/unreadable entries before
+        # Copy-Item -Recurse (which dereferences targets on PS 5.1 & 7+) or Remove-Item -Recurse.
         try {
             Assert-NoSymlinks -RootPath $dest
-            $existingManifest = Get-TreeManifest -RootPath $dest
-            if ($existingManifest -eq $SrcManifest) {
-                $matches = $true
-            }
         }
         catch {
-            $matches = $false
+            [Console]::Error.WriteLine("ERROR: Refusing to back up or replace directory containing symlink/junction or unreadable entry: $($_.Exception.Message)")
+            exit 1
         }
 
-        if ($matches) {
+        $isMatch = $false
+        $existingManifest = Get-TreeManifest -RootPath $dest
+        if ($existingManifest -ceq $SrcManifest) {
+            $isMatch = $true
+        }
+
+        if ($isMatch) {
             Write-Output "OK: Already up to date (SHA-256 verified): $dest"
             continue
         }
@@ -392,10 +481,10 @@ foreach ($dest in $Dests) {
                 }
             }
             if (-not $created) {
-                Write-Error "Unable to create unique backup directory under $tempBase"
+                [Console]::Error.WriteLine("ERROR: Unable to create unique backup directory under $tempBase")
                 exit 1
             }
-            if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT -and (Get-Command chmod -ErrorAction SilentlyContinue)) {
+            if (-not $IsWinOS -and (Get-Command chmod -ErrorAction SilentlyContinue)) {
                 & chmod 700 -- $BackupRoot
             }
         }
@@ -403,7 +492,7 @@ foreach ($dest in $Dests) {
         $backupDir = Join-Path (Join-Path $BackupRoot $slug) $SkillName
         $backupParent = Split-Path -Path $backupDir -Parent
         New-Item -ItemType Directory -Path $backupParent -Force | Out-Null
-        if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT -and (Get-Command chmod -ErrorAction SilentlyContinue)) {
+        if (-not $IsWinOS -and (Get-Command chmod -ErrorAction SilentlyContinue)) {
             & chmod 700 -- $backupParent
         }
         Copy-Item -LiteralPath $dest -Destination $backupDir -Recurse -Force
@@ -436,8 +525,8 @@ foreach ($dest in $Dests) {
 
     Assert-NoSymlinks -RootPath $dest
     $DstManifest = Get-TreeManifest -RootPath $dest
-    if ($DstManifest -ne $SrcManifest) {
-        Write-Error "SHA-256 verification failed after copying to $dest"
+    if ($DstManifest -cne $SrcManifest) {
+        [Console]::Error.WriteLine("ERROR: SHA-256 verification failed after copying to $dest")
         exit 1
     }
 

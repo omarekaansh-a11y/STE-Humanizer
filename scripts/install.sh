@@ -1,14 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+resolve_script_path() {
+  local src="$1"
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$src"
+    return
+  fi
+  while [[ -L "$src" ]]; do
+    local dir target
+    dir="$(cd -P "$(dirname "$src")" && pwd -P)"
+    target="$(readlink "$src")"
+    if [[ "$target" == /* ]]; then
+      src="$target"
+    else
+      src="${dir}/${target}"
+    fi
+  done
+  local dir base
+  dir="$(cd -P "$(dirname "$src")" && pwd -P)"
+  base="$(basename "$src")"
+  printf '%s/%s\n' "$dir" "$base"
+}
+
+SCRIPT_PATH="$(resolve_script_path "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "${SCRIPT_PATH}")" && pwd -P)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd -P)"
 SKILL_NAME="ste-humanizer"
 CANONICAL_SRC="${REPO_ROOT}/.agents/skills/${SKILL_NAME}"
 
 PLATFORM=""
 SCOPE="project"
 TARGET=""
+TARGET_SET=0
 UPDATE=0
 UNINSTALL=0
 DRY_RUN=0
@@ -52,7 +76,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --target)
       [[ $# -ge 2 ]] || { echo "ERROR: --target requires a value." >&2; exit 2; }
+      [[ -n "$2" ]] || { echo "ERROR: --target requires a non-empty value." >&2; exit 2; }
       TARGET="$2"
+      TARGET_SET=1
       shift 2
       ;;
     --update)
@@ -109,16 +135,19 @@ if [[ "${UPDATE}" -eq 1 && "${UNINSTALL}" -eq 1 ]]; then
   exit 2
 fi
 
-if [[ "${SCOPE}" == "user" && -n "${TARGET}" ]]; then
+if [[ "${SCOPE}" == "user" && "${TARGET_SET}" -eq 1 ]]; then
   echo "ERROR: --target applies only to --scope project (for user scope, set HOME)." >&2
   exit 2
 fi
 
 if [[ "${SCOPE}" == "project" ]]; then
-  if [[ -z "${TARGET}" ]]; then
+  if [[ "${TARGET_SET}" -eq 0 ]]; then
     BASE_DIR="$(pwd -P)"
   else
-    if [[ ! -d "${TARGET}" ]]; then
+    if [[ -e "${TARGET}" && ! -d "${TARGET}" ]]; then
+      echo "ERROR: Target project path is not a directory: ${TARGET}" >&2
+      exit 1
+    elif [[ ! -d "${TARGET}" ]]; then
       if [[ "${DRY_RUN}" -eq 1 ]]; then
         BASE_DIR="${TARGET%/}"
       else
@@ -130,10 +159,13 @@ if [[ "${SCOPE}" == "project" ]]; then
     fi
   fi
 else
-  BASE_DIR="${HOME%/}"
+  BASE_DIR="${HOME:-}"
   if [[ -z "${BASE_DIR}" ]]; then
     echo "ERROR: HOME is not set." >&2
     exit 1
+  fi
+  if [[ "${BASE_DIR}" != "/" ]]; then
+    BASE_DIR="${BASE_DIR%/}"
   fi
 fi
 
@@ -333,6 +365,36 @@ confirm_action() {
   esac
 }
 
+check_dir_removable() {
+  local target_dir="$1"
+  local parent_dir
+  parent_dir="$(dirname "${target_dir}")"
+  if [[ ! -w "${parent_dir}" ]]; then
+    echo "ERROR: Parent directory is not writable (cannot remove ${target_dir}): ${parent_dir}" >&2
+    return 1
+  fi
+  if [[ ! -w "${target_dir}" ]]; then
+    echo "ERROR: Directory is not writable (cannot remove contents): ${target_dir}" >&2
+    return 1
+  fi
+  local ro_dirs
+  ro_dirs="$(find "${target_dir}" -type d ! -perm -u+w 2>/dev/null || true)"
+  if [[ -n "${ro_dirs}" ]]; then
+    echo "ERROR: Read-only subdirectory prevents clean removal inside ${target_dir}:" >&2
+    printf '%s\n' "${ro_dirs}" | sed 's/^/  - /' >&2
+    return 1
+  fi
+  local d
+  while IFS= read -r d; do
+    [[ -z "${d}" ]] && continue
+    if [[ ! -w "${d}" ]]; then
+      echo "ERROR: Subdirectory is not writable (cannot remove contents): ${d}" >&2
+      return 1
+    fi
+  done < <(find "${target_dir}" -type d 2>/dev/null || true)
+  return 0
+}
+
 CANON_REAL="$(real_path_safe "${CANONICAL_SRC}")"
 
 if [[ "${UNINSTALL}" -eq 1 ]]; then
@@ -359,6 +421,7 @@ if [[ "${UNINSTALL}" -eq 1 ]]; then
       continue
     fi
     confirm_action "Remove ${dest}?" || exit 1
+    check_dir_removable "${dest}" || exit 1
     rm -rf -- "${dest}"
     echo "OK: Uninstalled ${dest}"
   done
@@ -423,6 +486,8 @@ for dest in "${DESTS[@]}"; do
       echo "[DRY-RUN] Would replace ${dest} from ${CANONICAL_SRC} (regular file copies)"
       continue
     fi
+
+    check_dir_removable "${dest}" || exit 1
 
     if [[ -z "${BACKUP_ROOT}" ]]; then
       BACKUP_ROOT="$(umask 077 && mktemp -d "${TMPDIR:-/tmp}/ste-humanizer-backup.XXXXXXXX")"
