@@ -396,12 +396,13 @@ check_dir_removable() {
 }
 
 CANON_REAL="$(real_path_safe "${CANONICAL_SRC}")"
+REPO_REAL="$(real_path_safe "${REPO_ROOT}")"
 
 if [[ "${UNINSTALL}" -eq 1 ]]; then
   for dest in "${DESTS[@]}"; do
     dest_real="$(real_path_safe "${dest}")"
-    if [[ "${dest_real}" == "${CANON_REAL}" ]]; then
-      echo "ERROR: Refusing to uninstall canonical source directory: ${dest}" >&2
+    if [[ "${dest_real}" == "${CANON_REAL}" || "${dest_real}" == "/" || "${CANON_REAL}" == "${dest_real}/"* ]]; then
+      echo "ERROR: Refusing to uninstall directory matching or containing canonical source: ${dest}" >&2
       exit 1
     fi
     if [[ -L "${dest}" ]]; then
@@ -449,6 +450,15 @@ for dest in "${DESTS[@]}"; do
     echo "OK: Skipping canonical source directory (already in place): ${dest}"
     continue
   fi
+  if [[ "${dest_real}" == "/" || "${CANON_REAL}" == "${dest_real}/"* ]]; then
+    echo "ERROR: Refusing to replace directory containing canonical source: ${dest}" >&2
+    exit 1
+  fi
+
+  is_repo_mirror=0
+  if [[ "${dest_real}" == "${REPO_REAL}/.claude/skills/${SKILL_NAME}" || "${dest_real}" == "${REPO_REAL}/.cursor/skills/${SKILL_NAME}" ]]; then
+    is_repo_mirror=1
+  fi
 
   if [[ -L "${dest}" ]]; then
     echo "ERROR: Destination is a symlink (symlinks are forbidden): ${dest}" >&2
@@ -466,9 +476,24 @@ for dest in "${DESTS[@]}"; do
     # Check if existing copy already matches canonical SHA-256 manifest.
     if check_no_symlinks "${dest}" >/dev/null 2>&1; then
       existing_manifest="$(build_manifest "${dest}")"
-      if [[ "${existing_manifest}" == "${SRC_MANIFEST}" ]]; then
-        echo "OK: Already up to date (SHA-256 verified): ${dest}"
-        continue
+      if [[ "${is_repo_mirror}" -eq 1 ]]; then
+        if [[ "${existing_manifest}" == "${SRC_MANIFEST}" ]]; then
+          echo "OK: Already up to date (SHA-256 verified): ${dest}"
+          continue
+        fi
+      else
+        expected_manifest="$({
+          printf '%s\n' "${SRC_MANIFEST}"
+          for notice in LICENSE THIRD-PARTY-NOTICES.md; do
+            if [[ -f "${REPO_ROOT}/${notice}" ]]; then
+              printf '%s  %s\n' "$(compute_sha256 "${REPO_ROOT}/${notice}")" "${notice}"
+            fi
+          done
+        } | LC_ALL=C sort -k2,2)"
+        if [[ "${existing_manifest}" == "${expected_manifest}" ]]; then
+          echo "OK: Already up to date (SHA-256 verified): ${dest}"
+          continue
+        fi
       fi
     fi
 
@@ -522,10 +547,24 @@ for dest in "${DESTS[@]}"; do
     done
   )
 
+  # Include LICENSE and THIRD-PARTY-NOTICES.md in standalone installs outside repo mirrors.
+  expected_manifest="${SRC_MANIFEST}"
+  if [[ "${is_repo_mirror}" -eq 0 ]]; then
+    expected_manifest="$({
+      printf '%s\n' "${SRC_MANIFEST}"
+      for notice in LICENSE THIRD-PARTY-NOTICES.md; do
+        if [[ -f "${REPO_ROOT}/${notice}" ]]; then
+          cp -p -- "${REPO_ROOT}/${notice}" "${dest}/${notice}"
+          printf '%s  %s\n' "$(compute_sha256 "${REPO_ROOT}/${notice}")" "${notice}"
+        fi
+      done
+    } | LC_ALL=C sort -k2,2)"
+  fi
+
   # Verify zero symlinks and exact SHA-256 parity.
   check_no_symlinks "${dest}"
   DST_MANIFEST="$(build_manifest "${dest}")"
-  if [[ "${DST_MANIFEST}" != "${SRC_MANIFEST}" ]]; then
+  if [[ "${DST_MANIFEST}" != "${expected_manifest}" ]]; then
     echo "ERROR: SHA-256 verification failed after copying to ${dest}" >&2
     exit 1
   fi

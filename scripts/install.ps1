@@ -246,10 +246,18 @@ function Assert-NoSymlinks {
     if (Test-IsReparsePoint -Path $RootPath) {
         throw "Symlink/junction directory is forbidden: $RootPath"
     }
-    $items = Get-ChildItem -LiteralPath $RootPath -Recurse -Force
-    foreach ($item in $items) {
-        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
-            throw "Symlink/junction found inside ${RootPath}: $($item.FullName)"
+    $stack = New-Object System.Collections.Generic.Stack[string]
+    $stack.Push($RootPath)
+    while ($stack.Count -gt 0) {
+        $current = $stack.Pop()
+        $items = Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop
+        foreach ($item in $items) {
+            if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                throw "Symlink/junction found inside ${RootPath}: $($item.FullName)"
+            }
+            if ($item.PSIsContainer) {
+                $stack.Push($item.FullName)
+            }
         }
     }
 }
@@ -346,13 +354,39 @@ foreach ($dest in $Dests) {
 
 $CanonFull = [System.IO.Path]::GetFullPath($CanonicalSrc).TrimEnd('\', '/')
 $CanonReal = Resolve-RealPath -Path $CanonicalSrc
+$RepoReal  = Resolve-RealPath -Path $RepoRoot
+
+function Test-PathIsOrContains {
+    param([string]$Candidate, [string]$Protected)
+    $c = $Candidate.TrimEnd('\', '/')
+    $p = $Protected.TrimEnd('\', '/')
+    if ([string]::IsNullOrEmpty($c)) { return $true }
+    $cmp = if ($IsWinOS) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+    if ([string]::Equals($c, $p, $cmp)) { return $true }
+    $sep = if ($IsWinOS) { '\' } else { '/' }
+    if ($p.StartsWith($c + $sep, $cmp)) { return $true }
+    return $false
+}
+
+function Get-ExpectedManifest {
+    param([string]$BaseManifest, [bool]$IncludeNotices)
+    if (-not $IncludeNotices) { return $BaseManifest }
+    $entries = @($BaseManifest -split "`n" | Where-Object { $_ -ne "" })
+    foreach ($notice in @("LICENSE", "THIRD-PARTY-NOTICES.md")) {
+        $noticePath = Join-Path $RepoRoot $notice
+        if (Test-Path -LiteralPath $noticePath -PathType Leaf) {
+            $hash = (Get-FileHash -LiteralPath $noticePath -Algorithm SHA256).Hash.ToLowerInvariant()
+            $entries += "$hash  $notice"
+        }
+    }
+    return ($entries | Sort-Object) -join "`n"
+}
 
 if ($Uninstall) {
     foreach ($dest in $Dests) {
         $destReal = Resolve-RealPath -Path $dest
-        $isCanon = if ($IsWinOS) { $destReal -ieq $CanonReal } else { $destReal -ceq $CanonReal }
-        if ($isCanon) {
-            [Console]::Error.WriteLine("ERROR: Refusing to uninstall canonical source directory: $dest")
+        if (Test-PathIsOrContains -Candidate $destReal -Protected $CanonReal) {
+            [Console]::Error.WriteLine("ERROR: Refusing to uninstall directory matching or containing canonical source: $dest")
             exit 1
         }
         if (Test-IsReparsePoint -Path $dest) {
@@ -378,7 +412,7 @@ if ($Uninstall) {
             Write-Output "[DRY-RUN] Would remove directory: $dest"
             continue
         }
-        if (-not (Confirm-Action -Prompt "Remove $dest?")) {
+        if (-not (Confirm-Action -Prompt "Remove ${dest}?")) {
             exit 1
         }
         Remove-Item -LiteralPath $dest -Recurse -Force
@@ -409,6 +443,16 @@ foreach ($dest in $Dests) {
         Write-Output "OK: Skipping canonical source directory (already in place): $dest"
         continue
     }
+    if (Test-PathIsOrContains -Candidate $destReal -Protected $CanonReal) {
+        [Console]::Error.WriteLine("ERROR: Refusing to replace directory containing canonical source: $dest")
+        exit 1
+    }
+    $claudeMirror = Resolve-RealPath -Path (Join-SkillDest $RepoReal @(".claude", "skills", $SkillName))
+    $cursorMirror = Resolve-RealPath -Path (Join-SkillDest $RepoReal @(".cursor", "skills", $SkillName))
+    $cmpMode = if ($IsWinOS) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+    $isRepoMirror = ([string]::Equals($destReal, $claudeMirror, $cmpMode) -or [string]::Equals($destReal, $cursorMirror, $cmpMode))
+    $expectedManifest = Get-ExpectedManifest -BaseManifest $SrcManifest -IncludeNotices (-not $isRepoMirror)
+
     if (Test-IsReparsePoint -Path $dest) {
         [Console]::Error.WriteLine("ERROR: Destination is a symlink/junction (symlinks are forbidden): $dest")
         exit 1
@@ -434,7 +478,7 @@ foreach ($dest in $Dests) {
 
         $isMatch = $false
         $existingManifest = Get-TreeManifest -RootPath $dest
-        if ($existingManifest -ceq $SrcManifest) {
+        if ($existingManifest -ceq $expectedManifest) {
             $isMatch = $true
         }
 
@@ -523,9 +567,18 @@ foreach ($dest in $Dests) {
         Copy-Item -LiteralPath $f.FullName -Destination $dstFile -Force
     }
 
+    if (-not $isRepoMirror) {
+        foreach ($notice in @("LICENSE", "THIRD-PARTY-NOTICES.md")) {
+            $noticePath = Join-Path $RepoRoot $notice
+            if (Test-Path -LiteralPath $noticePath -PathType Leaf) {
+                Copy-Item -LiteralPath $noticePath -Destination (Join-Path $dest $notice) -Force
+            }
+        }
+    }
+
     Assert-NoSymlinks -RootPath $dest
     $DstManifest = Get-TreeManifest -RootPath $dest
-    if ($DstManifest -cne $SrcManifest) {
+    if ($DstManifest -cne $expectedManifest) {
         [Console]::Error.WriteLine("ERROR: SHA-256 verification failed after copying to $dest")
         exit 1
     }
@@ -533,3 +586,4 @@ foreach ($dest in $Dests) {
     $count = ($DstManifest -split "`n").Count
     Write-Output "OK: Installed $dest ($count files, SHA-256 verified)"
 }
+exit 0

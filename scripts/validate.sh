@@ -248,12 +248,37 @@ else:
 
 # --- Minimal strict YAML frontmatter parser (stdlib only) ---
 def strip_quotes(val: str) -> tuple[str, bool]:
-    if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+    if val and val[0] in ('"', "'"):
+        if len(val) < 2 or val[-1] != val[0]:
+            raise ValueError(f"Unterminated quoted scalar: {val}")
         if val[0] == '"':
             inner = val[1:-1]
-            # Handle basic YAML double-quoted escapes safely.
-            inner = inner.replace('\\"', '"').replace("\\\\", "\\").replace("\\n", "\n")
-            return inner, True
+            # Validate and decode basic YAML double-quoted escapes safely.
+            out = []
+            i = 0
+            while i < len(inner):
+                ch = inner[i]
+                if ch == "\\":
+                    if i + 1 >= len(inner):
+                        raise ValueError(f"Trailing backslash in double-quoted scalar: {val}")
+                    nxt = inner[i + 1]
+                    if nxt == '"':
+                        out.append('"')
+                    elif nxt == "\\":
+                        out.append("\\")
+                    elif nxt == "n":
+                        out.append("\n")
+                    elif nxt == "t":
+                        out.append("\t")
+                    elif nxt == "r":
+                        out.append("\r")
+                    else:
+                        raise ValueError(f"Invalid escape '\\{nxt}' in double-quoted scalar: {val}")
+                    i += 2
+                else:
+                    out.append(ch)
+                    i += 1
+            return "".join(out), True
         return val[1:-1].replace("''", "'"), True
     return val, False
 

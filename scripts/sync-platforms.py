@@ -63,7 +63,10 @@ def scan_tree(root: Path) -> tuple[dict[str, str], list[str], list[str]]:
     if not root.exists():
         return files, symlinks, empty_dirs
 
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+    def _raise_walk_error(exc: OSError) -> None:
+        raise exc
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=_raise_walk_error):
         current = Path(dirpath)
         rel_dir = current.relative_to(root)
 
@@ -130,6 +133,38 @@ def remove_empty_dirs(target_dir: Path) -> None:
             pass
 
 
+def _clear_path_conflicts(target_dir: Path, rel: str) -> None:
+    """Remove file/dir type collisions along ancestor paths and at destination."""
+    dst = target_dir / rel
+    rel_parts = Path(rel).parts
+    cur = target_dir
+    for part in rel_parts[:-1]:
+        cur = cur / part
+        if cur.is_symlink() or (cur.exists() and not cur.is_dir()):
+            cur.unlink()
+    if dst.is_symlink():
+        dst.unlink()
+    elif dst.is_dir():
+        shutil.rmtree(dst)
+
+
+def _copy_replacing(src: Path, dst: Path) -> None:
+    """Copy src to dst using a temp file + os.replace so hard links are never mutated."""
+    import tempfile
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".sync-tmp-", dir=str(dst.parent))
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        shutil.copy2(src, tmp_path, follow_symlinks=False)
+        os.replace(tmp_path, dst)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink()
+        raise
+
+
 def sync_target(canonical_dir: Path, canonical_files: dict[str, str], target_dir: Path, dry_run: bool) -> dict[str, int]:
     counts = {"copied": 0, "updated": 0, "removed": 0, "unlinked_symlinks": 0}
 
@@ -154,17 +189,23 @@ def sync_target(canonical_dir: Path, canonical_files: dict[str, str], target_dir
         if not dry_run and sym_path.is_symlink():
             sym_path.unlink()
 
-    # Copy missing and modified files as real regular files.
+    # Remove stale files before copying so file-to-dir / dir-to-file collisions clear cleanly.
+    for rel in extra:
+        dst = target_dir / rel
+        print(f"  [DELETE] {rel}")
+        counts["removed"] += 1
+        if not dry_run and (dst.exists() or dst.is_symlink()):
+            dst.unlink()
+
+    # Copy missing and modified files as real regular files (never mutating hard links).
     for rel in missing:
         src = canonical_dir / rel
         dst = target_dir / rel
         print(f"  [COPY]   {rel}")
         counts["copied"] += 1
         if not dry_run:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            if dst.is_symlink():
-                dst.unlink()
-            shutil.copy2(src, dst, follow_symlinks=False)
+            _clear_path_conflicts(target_dir, rel)
+            _copy_replacing(src, dst)
 
     for rel in modified:
         src = canonical_dir / rel
@@ -172,18 +213,8 @@ def sync_target(canonical_dir: Path, canonical_files: dict[str, str], target_dir
         print(f"  [UPDATE] {rel}")
         counts["updated"] += 1
         if not dry_run:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            if dst.is_symlink():
-                dst.unlink()
-            shutil.copy2(src, dst, follow_symlinks=False)
-
-    # Remove stale files inside target that no longer exist in canonical source.
-    for rel in extra:
-        dst = target_dir / rel
-        print(f"  [DELETE] {rel}")
-        counts["removed"] += 1
-        if not dry_run and (dst.exists() or dst.is_symlink()):
-            dst.unlink()
+            _clear_path_conflicts(target_dir, rel)
+            _copy_replacing(src, dst)
 
     # Handle case where a symlink replaced a file that is also in canonical source.
     for sym in symlinks:
@@ -195,8 +226,8 @@ def sync_target(canonical_dir: Path, canonical_files: dict[str, str], target_dir
             print(f"  [COPY]   {sym} (replaced symlink)")
             counts["copied"] += 1
             if not dry_run:
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, dst, follow_symlinks=False)
+                _clear_path_conflicts(target_dir, sym)
+                _copy_replacing(src, dst)
 
     if not dry_run:
         remove_empty_dirs(target_dir)
