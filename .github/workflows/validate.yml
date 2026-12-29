@@ -41,15 +41,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shell:
+        shell_exe:
           - powershell
           - pwsh
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Test install.ps1 (${{ matrix.shell }})
-        shell: ${{ matrix.shell }}
+      - name: Test install.ps1 (${{ matrix.shell_exe }})
+        shell: pwsh
+        env:
+          TEST_SHELL: ${{ matrix.shell_exe }}
         run: |
           $ErrorActionPreference = 'Stop'
           $script = Join-Path $PWD 'scripts\install.ps1'
@@ -63,7 +65,7 @@ jobs:
             $prevEAP = $ErrorActionPreference
             $ErrorActionPreference = 'Continue'
             try {
-              $out = & "${{ matrix.shell }}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script @ArgsList 2>&1
+              $out = & $env:TEST_SHELL -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script @ArgsList 2>&1
               $code = $LASTEXITCODE
             }
             finally {
@@ -132,7 +134,7 @@ jobs:
               throw "-Uninstall failed ($($r.Code)): $($r.Output)"
             }
 
-            Write-Output "PASS: install.ps1 runtime matrix passed on $($PSVersionTable.PSVersion)"
+            Write-Output "PASS: install.ps1 runtime matrix passed with $env:TEST_SHELL (harness PS $($PSVersionTable.PSVersion))"
           }
           finally {
             if (Test-Path -LiteralPath $junc) {
