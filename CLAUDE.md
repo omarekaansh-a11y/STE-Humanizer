@@ -1,12 +1,13 @@
 # CLAUDE.md — STE Humanizer
 
-See [AGENTS.md](./AGENTS.md) for repository conventions.
+@AGENTS.md
 
 ## Skill Integration
-- Canonical skill source: `.agents/skills/ste-humanizer/SKILL.md`
-- Generated Claude Code copy: `.claude/skills/ste-humanizer/SKILL.md`
-- Invocation: `/ste-humanizer` or automatic selection on writing/editing tasks.
-- After editing `.agents/skills/ste-humanizer/`, regenerate platform copies with `python3 scripts/sync-platforms.py` and verify with `bash scripts/validate.sh`.
+- Canonical skill source: `.agents/skills/ste-humanizer/SKILL.md`.
+- Generated Claude Code copy: `.claude/skills/ste-humanizer/SKILL.md` (byte-identical mirror; Claude Code ignores `.agents/`).
+- Invocation: `/ste-humanizer` at the start of a message, or automatic selection from `description`. Plain-prose mode overrides work because Claude Code auto-appends `ARGUMENTS: <input>`.
+- Do not edit `.claude/skills/ste-humanizer/` directly. After editing `.agents/skills/ste-humanizer/`, run `python3 scripts/sync-platforms.py` and `bash scripts/validate.sh`.
+- See [installation/claude-code.md](./installation/claude-code.md) for setup, validation, and troubleshooting.
 
 ## Modes
 - `strict` (Strict STE): procedures, warnings, error messages, agent-to-agent instructions, technical reports.

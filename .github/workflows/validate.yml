@@ -1,0 +1,164 @@
+name: Validate
+
+on:
+  push:
+    branches:
+      - main
+      - feat/implementation-swarm
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run repository validator
+        run: bash scripts/validate.sh
+
+      - name: Check platform mirror parity
+        run: python3 scripts/sync-platforms.py --check
+
+      - name: Run output analyzer self-test
+        run: python3 tests/check_outputs.py --self-test
+
+      - name: Dry-run installer (all platforms)
+        run: bash scripts/install.sh --platform all --dry-run
+
+      - name: Test Linux install.sh lifecycle
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          bash scripts/install.sh --platform claude --scope project --target "$tmp" --yes
+          dest="$tmp/.claude/skills/ste-humanizer"
+          test -f "$dest/LICENSE"
+          test -f "$dest/THIRD-PARTY-NOTICES.md"
+          test "$(find "$dest" -type f | wc -l | tr -d ' ')" -eq 11
+          bash scripts/install.sh --platform claude --scope project --target "$tmp" --yes | grep -q "Already up to date"
+          printf '\n# ci-edit\n' >> "$dest/SKILL.md"
+          out="$(bash scripts/install.sh --platform claude --scope project --target "$tmp" --update --yes)"
+          printf '%s\n' "$out" | grep -q "Backup saved:"
+          bak="$(printf '%s\n' "$out" | sed -n 's/^Backup saved: //p')"
+          if [[ -n "$bak" ]]; then rm -rf -- "$(dirname "$(dirname "$bak")")"; fi
+          bash scripts/install.sh --platform claude --scope project --target "$tmp" --uninstall --yes
+          test ! -e "$dest"
+          echo "PASS: install.sh lifecycle verified"
+
+  validate-windows-installer:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell_exe:
+          - powershell
+          - pwsh
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Test install.ps1 (${{ matrix.shell_exe }})
+        shell: pwsh
+        env:
+          TEST_SHELL: ${{ matrix.shell_exe }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $script = Join-Path $PWD 'scripts\install.ps1'
+          $work   = Join-Path $env:RUNNER_TEMP "ste-humanizer-ci-$PID"
+          $decoy  = Join-Path $env:RUNNER_TEMP "ste-humanizer-decoy-$PID"
+          $dest   = Join-Path $work '.agents\skills\ste-humanizer'
+          $junc   = Join-Path $dest 'sub-junc'
+
+          function Invoke-Installer {
+            param([string[]]$ArgsList)
+            $prevEAP = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try {
+              $out = & $env:TEST_SHELL -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script @ArgsList 2>&1
+              $code = $LASTEXITCODE
+            }
+            finally {
+              $ErrorActionPreference = $prevEAP
+            }
+            return [pscustomobject]@{ Code = $code; Output = ($out | Out-String) }
+          }
+
+          New-Item -ItemType Directory -Path $work, $decoy -Force | Out-Null
+          Set-Content -Path (Join-Path $decoy 'keep.txt') -Value 'safe' -NoNewline
+
+          try {
+            # 1. Dry-run (all platforms, project scope)
+            $r = Invoke-Installer @('-Platform', 'all', '-Target', $work, '-DryRun')
+            if ($r.Code -ne 0) { throw "Dry-run failed ($($r.Code)): $($r.Output)" }
+            if (Test-Path -LiteralPath $dest) { throw 'Dry-run created destination.' }
+
+            # 2. Fresh install (9 skill files + LICENSE + THIRD-PARTY-NOTICES.md = 11)
+            $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Yes')
+            if ($r.Code -ne 0) { throw "Fresh install failed ($($r.Code)): $($r.Output)" }
+            $files = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Force)
+            if ($files.Count -ne 11) { throw "Expected 11 files, got $($files.Count): $($r.Output)" }
+            if (-not (Test-Path -LiteralPath (Join-Path $dest 'LICENSE'))) { throw 'Missing LICENSE in standalone install.' }
+            if (-not (Test-Path -LiteralPath (Join-Path $dest 'THIRD-PARTY-NOTICES.md'))) { throw 'Missing THIRD-PARTY-NOTICES.md in standalone install.' }
+
+            # 3. Repeat / idempotent
+            $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Yes')
+            if ($r.Code -ne 0 -or $r.Output -notmatch 'Already up to date') {
+              throw "Idempotent run failed ($($r.Code)): $($r.Output)"
+            }
+
+            # 4. -Update (backs up differing install)
+            Add-Content -Path (Join-Path $dest 'SKILL.md') -Value "`n# ci-edit"
+            $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Update', '-Yes')
+            if ($r.Code -ne 0 -or $r.Output -notmatch 'Backup saved:') {
+              throw "-Update failed ($($r.Code)): $($r.Output)"
+            }
+            if ($r.Output -match 'Backup saved:\s*(.+)') {
+              $bak = Split-Path -Path (Split-Path -Path $Matches[1].Trim() -Parent) -Parent
+              if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Recurse -Force }
+            }
+
+            # 5. ${dest}? prompt / strict-mode check (no -Yes, no -DryRun)
+            $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Uninstall')
+            if ($r.Output -match "variable '.*dest\?'") {
+              throw "Strict-mode `$dest? bug reproduced: $($r.Output)"
+            }
+            if ($r.Code -eq 0 -or -not (Test-Path -LiteralPath $dest)) {
+              throw "Non-interactive -Uninstall without -Yes should refuse: $($r.Output)"
+            }
+
+            # 6. Nested junction / reparse-point refusal (P5-S2)
+            New-Item -ItemType Junction -Path $junc -Target $decoy | Out-Null
+            $rUpd = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Update', '-Yes')
+            $rUni = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Uninstall', '-Yes')
+            if ($rUpd.Code -eq 0) { throw "-Update did not refuse nested junction: $($rUpd.Output)" }
+            if ($rUni.Code -eq 0) { throw "-Uninstall did not refuse nested junction: $($rUni.Output)" }
+            if (-not (Test-Path -LiteralPath (Join-Path $decoy 'keep.txt'))) {
+              throw 'Decoy file was deleted through nested junction!'
+            }
+            [System.IO.Directory]::Delete($junc, $false)
+
+            # 7. Clean -Uninstall
+            $r = Invoke-Installer @('-Platform', 'codex', '-Target', $work, '-Uninstall', '-Yes')
+            if ($r.Code -ne 0 -or (Test-Path -LiteralPath $dest)) {
+              throw "-Uninstall failed ($($r.Code)): $($r.Output)"
+            }
+
+            Write-Output "PASS: install.ps1 runtime matrix passed with $env:TEST_SHELL (harness PS $($PSVersionTable.PSVersion))"
+          }
+          finally {
+            if (Test-Path -LiteralPath $junc) {
+              [System.IO.Directory]::Delete($junc, $false)
+            }
+            Remove-Item -LiteralPath $work, $decoy -Recurse -Force -ErrorAction SilentlyContinue
+          }

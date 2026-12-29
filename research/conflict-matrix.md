@@ -30,7 +30,7 @@ This document defines:
 1. The mandatory **8-level priority hierarchy**.
 2. **Non-negotiable guardrails** that override every style rule in every mode.
 3. **Areas of convergence** where no conflict exists.
-4. **22 concrete conflicts (`CF-01`–`CF-22`)** with exact upstream citations, failure modes, deciding priority levels, per-mode resolutions, and worked before/after examples.
+4. **22 concrete conflicts (`CF-01`–`CF-22`)** with exact upstream citations, failure modes, deciding priority levels, per-mode resolutions, and worked before/after examples. *(Historical Phase 1 baseline prior to `CF-23`/`CF-24`: the canonical runtime rulebook [.agents/skills/ste-humanizer/references/conflict-resolution.md](../.agents/skills/ste-humanizer/references/conflict-resolution.md) adds `CF-23` and `CF-24` for 24 total conflicts and scopes `Question:` strictly to `strict` mode.)*
 
 ---
 
@@ -148,7 +148,7 @@ Before cataloging conflicts, note where both upstream systems actively reinforce
 
 ---
 
-## 6. Detailed Conflict Specifications (`CF-01`–`CF-22`)
+## 6. Detailed Conflict Specifications (`CF-01`–`CF-22`) *(Historical; `CF-23`–`CF-24` added in canonical `references/conflict-resolution.md`)*
 
 ### CF-01: Short Rigid Sentences vs. Varied Natural Rhythm
 
@@ -537,6 +537,8 @@ Before cataloging conflicts, note where both upstream systems actively reinforce
   - *Strict STE:* "You need a permit to enter. Apply by noon on Wednesday (48 hours before Friday at noon)." *(≤ 20 words per sentence; exact rule + computed deadline)*
   - *Natural STE:* "You need a permit to enter. Apply at least 48 hours before Friday noon—no later than noon on Wednesday."
   - *Humanized Writing:* "You'll need a permit to enter. Since applications are due 48 hours ahead of your Friday noon arrival, submit yours by noon on Wednesday."
+
+> **Reconciliation note (historical pre-`CF-23`/`CF-24` matrix):** This Phase 1 matrix stops at `CF-22`. Phase 2 / `/interrogate` reconciliation (`INT-05`) added **`CF-23`** (Hyphenated Compound Modifiers, `HUM-P10`) and **`CF-24`** (`SKILL.md` Size/Line Cap vs. Complete Upstream Examples) to the canonical runtime rulebook [.agents/skills/ste-humanizer/references/conflict-resolution.md](../.agents/skills/ste-humanizer/references/conflict-resolution.md), and reconciled **`Question:` prefix** and observation templates (`CF-10`) strictly to **`strict` mode only** (superseding the earlier `Natural STE` `Question:` phrasing in `CF-10` above).
 
 ---
 

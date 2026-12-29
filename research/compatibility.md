@@ -10,6 +10,8 @@
 
 ## 1. Evidence Classification Legend
 
+> **Historical note (`2026-12-26` synthesis snapshot):** Later reports ([README.md](../README.md), `installation/*.md`, and [platform-compatibility-test-report.md](platform-compatibility-test-report.md)) split `Verified` into `Installation verified`, `Runtime activation verified`, and `Functional behavior verified`. See [platform-compatibility-test-report.md](platform-compatibility-test-report.md) for current 4-stage evidence status.
+
 | Label | Meaning |
 | --- | --- |
 | `Specification verified` | Confirmed from official platform documentation or official reference source code retrieved on `2026-12-26`. |
@@ -172,14 +174,14 @@ metadata:
 - **Exact casing & no nested `SKILL.md`:** Codex ignores `SKILL.MD` (`#20637`) and can recursively register stray nested `SKILL.md` files inside symlinked packages (`#22275`). Assert exactly one `SKILL.md` at the skill root.
 - **Other Codex caveats:** `--add-dir` does not discover skills (`#21524`); Codex Cloud repo-skill gap reported (`#52266`); Codex desktop `~/.agents/skills` indexing drift reported (`#28505`); Codex IDE extension supports standalone skills but not plugins.
 
-### DR-04: `CLAUDE.md` Must Use `@AGENTS.md` Import Syntax
+### DR-04 (Resolved in `CLAUDE.md:3`): `CLAUDE.md` Must Use `@AGENTS.md` Import Syntax
 
-- **Direct repo inspection (`2026-12-26`):** `/home/antigravity/STE-Humanizer/CLAUDE.md` line 3 currently reads:
+- **Historical inspection (`2026-12-26`, pre-fix):** `CLAUDE.md` line 3 previously read:
   ```markdown
   See [AGENTS.md](./AGENTS.md) for repository conventions.
   ```
-- **Why this fails:** Because `CLAUDE.md` exists at the repository root, Claude Code's default `claude-md-or-agents-md` mode loads **`CLAUDE.md` only** and skips `AGENTS.md` (`memory.md` lines 382–384, 461). A prose Markdown link is **not** auto-loaded.
-- **Required fix (implementation phase):** Replace line 3 with `@AGENTS.md` (official Claude Code import syntax). This guarantees `AGENTS.md` loads automatically across Claude Code versions (including pre-v2.1.277 and `instructionFiles: "claude-md"`).
+- **Why this failed:** Because `CLAUDE.md` exists at the repository root, Claude Code's default `claude-md-or-agents-md` mode loads **`CLAUDE.md` only** and skips `AGENTS.md` (`memory.md` lines 382–384, 461). A prose Markdown link is **not** auto-loaded.
+- **Resolution (implemented in `202d5e7`):** Replaced line 3 with `@AGENTS.md` (official Claude Code import syntax). This guarantees `AGENTS.md` loads automatically across Claude Code versions (including pre-v2.1.277 and `instructionFiles: "claude-md"`).
 
 ### DR-05: Google Antigravity Budgets and `.agents/rules/` YAML `trigger:` Rule
 
@@ -191,7 +193,7 @@ metadata:
 - **`.agents/rules/*.md` mandatory YAML frontmatter:** Every modular rule under `.agents/rules/*.md` (and `~/.gemini/config/rules/*.md`) **must** have YAML frontmatter with a valid snake_case `trigger:` value (`always_on`, `model_decision`, `glob`, or `manual`). Files missing frontmatter or using camelCase (for example `alwaysOn`) are **silently discarded**. `trigger: manual` is **unsupported** in Antigravity CLI.
 - **Scan limits:** Flat one-level scan inside `skills/` (except SemVer `skills/<package>/<version>/SKILL.md`). Opening a repo root does not load subfolder `.agents/skills/` or subfolder `AGENTS.md`.
 - **Local VM observation:** 57 of 58 skills in `/home/antigravity/.gemini/skills/` are `< 24,000 B` and `< 500` lines (only `reverse-engineer-anything` exceeds both at 35,348 B / 510 lines).
-- **Note on root `AGENTS.md`:** Keep `AGENTS.md` short (currently 1,042 bytes) so it consumes minimal space in Antigravity's 20,000-token rules budget and Codex's 32 KiB `project_doc_max_bytes` cap.
+- **Note on root `AGENTS.md`:** Keep `AGENTS.md` short (currently 1,053 bytes) so it consumes minimal space in Antigravity's 20,000-token rules budget and Codex's 32 KiB `project_doc_max_bytes` cap.
 
 ### DR-06: Runtime CLIs Unavailable — Honest `Specification verified` Status
 
@@ -235,7 +237,7 @@ metadata:
 8. Optionally invoke `skills-ref validate` if installed on `PATH`.
 
 ### `CLAUDE.md`
-- Replace `See [AGENTS.md](./AGENTS.md) for repository conventions.` with `@AGENTS.md`.
+- **Implemented (`202d5e7`):** Replaced `See [AGENTS.md](./AGENTS.md) for repository conventions.` with `@AGENTS.md`.
 
 ### `installation/*.md`
 - Label every platform as `Specification verified (not runtime-tested in CI)`.
@@ -246,7 +248,7 @@ metadata:
 
 ---
 
-## 7. Host-Side Verification Plan (To Upgrade `Specification verified` → `Verified`)
+## 7. Host-Side Verification Plan (Historical `2026-12-26`: Upgrade `Specification verified` → `Runtime activation verified` / `Functional behavior verified`)
 
 Execute these checks manually on machines where each client is installed:
 

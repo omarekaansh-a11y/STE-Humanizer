@@ -1,12 +1,96 @@
 # Unified Architecture Design — `ste-humanizer`
 
 Date: `2026-12-26` (UTC)
-Status: Proposed architecture for v1.0.0 (`feat/research-and-architecture`)
+Status: **Reconciled final v1.0.0 architecture** (Post-Arena Candidate B + `/interrogate` fixes; historical pre-Arena proposal retained below for audit continuity)
 Canonical sources inspected:
 - `JarrodAI/asd-ste100-plugin` commit `c8b3f83a35b25a53e4c1f1aa7e959bb5c968b53b` (`skills/asd-ste100/SKILL.md`, `AGENTS.md`, `hooks/*`, `scripts/sync.js`, `.opencode/plugins/asd-ste100.mjs`, plugin manifests)
 - `blader/humanizer` commit `772ddef05eaca885ea74a24eb3ff56c96a200a3b` (`SKILL.md`, `skills/humanizer/SKILL.md`, `AGENTS.md`, `agents/openai.yaml`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`)
 
 > **Standard & certification notice:** `JarrodAI/asd-ste100-plugin` implements a plugin-level subset of Simplified Technical English principles, not the complete official ASD-STE100 Issue 9 specification or controlled dictionary. `ste-humanizer` preserves that distinction and makes no claim of official compliance or formal certification. See `research/official-standard.md` and `research/licensing.md`.
+
+---
+
+## 0. Reconciled Final Architecture (Post-Arena & Post-Interrogate)
+
+> **Authority rule:** This section is the authoritative v1.0.0 architecture. Where historical pre-Arena sections below (§§1, 3, 4.1–4.6) differ on file paths, frontmatter keys, priority IDs, fallback word counts, or cumulative budgets, **this section governs**.
+
+### 0.1 Arena Decision: Candidate B Wins `22.5 / 25` vs Candidate A `16.5 / 25`
+
+Two architectural layouts were scored side-by-side on five 0–5 criteria (`25` max):
+
+| # | Criterion | Candidate A (original `architecture.md` below) | Candidate B (Master Prompt canonical + 5 grafts) | Winner |
+| --- | --- | :---: | :---: | --- |
+| 1 | Prompt / contract fidelity (exact canonical paths) | `1 / 5` | `5 / 5` | **B (+4.0)** |
+| 2 | Per-mode token budget (`<5,000 tok` `SKILL.md`, `<24,000 B` preload) | `4 / 5` | `3.5 / 5` | A (+0.5) |
+| 3 | Zero instruction duplication (single owner per rule) | `3.5 / 5` | `4.5 / 5` | **B (+1.0)** |
+| 4 | >=90% substantive preservation (no truncation / burying) | `4 / 5` | `5 / 5` | **B (+1.0)** |
+| 5 | Cross-platform reliability (4 hosts, strict allowlist, zero symlinks) | `4 / 5` | `4.5 / 5` | **B (+0.5)** |
+| | **TOTAL** | **`16.5 / 25`** | **`22.5 / 25`** | **Candidate B (+6.0)** |
+
+**Why Candidate B won:** Candidate A matched only 2 of 8 canonical companion paths (`INT-01`), under-budgeted `humanizer-patterns.md` at a `2,000`-word floor (below measured upstream `2,427` words for `L92–L408`), split Humanizer's editing workflow away from its 26 patterns, and permitted optional `compatibility:` (rejected by Codex `quick_validate.py`). Candidate B hits 9/9 canonical paths, saves `301–493` estimated tokens on `humanized` mode (2 file reads instead of 3), and keeps Humanizer's workflow in Part 1 at the top of `references/humanizer-patterns.md`.
+
+**Five surgical grafts adopted from Candidate A into Candidate B:**
+1. Lean `SKILL.md` router with trust boundary, verbatim 8-level priority hierarchy, quick 3-mode dispatch, compact guardrails digest, inline fallback ruleset, and 1-level-deep loading table.
+2. Folded `voice-and-editing.md` into Part 1 (top) of `references/humanizer-patterns.md` to eliminate the split-load hazard; moved the 94-word upstream inline examples (`L39–L47`, `L64–L69`) into `examples/humanized-writing.md`.
+3. Structured `references/asd-ste100.md` with Shared STE Core + separate `Strict STE` and `Natural STE` deltas (zero duplication across modes).
+4. Retained `SEC-01`–`SEC-10`, `CF-xx` matrix, and hybrid-document split rules in `references/conflict-resolution.md`; omitted `compatibility:`, `allowed-tools:`, and `agents/openai.yaml` in v1.0.0; tagged `references/source-traceability.md` as **AUDIT-ONLY**.
+5. Hardened `scripts/validate.sh` with the exact 4-key frontmatter allowlist, byte/line/word caps, zero symlinks, zero nested `SKILL.md`, SHA-256 mirror parity, 1-level-deep relative link checks, 26-pattern check, 8-level priority check, and secret scan.
+
+### 0.2 Exact Canonical 9-File Layout & Measured v1.0.0 Sizes
+
+All files live under `.agents/skills/ste-humanizer/` (mirrored byte-identically as regular files to `.claude/skills/ste-humanizer/` and `.cursor/skills/ste-humanizer/` by `scripts/sync-platforms.py`; no `.codex/skills/` project copy generated):
+
+| Canonical File | Words | Bytes | Lines | `w×1.33` Tok | `chars/4` Tok | Per-File Cap Status |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `SKILL.md` | `1,184` | `8,826` | `90` | `1,575` | `2,206` | `<5,000 tok`, `<500 L`, `<24,000 B` PASS |
+| `references/asd-ste100.md` | `1,323` | `9,506` | `72` | `1,760` | `2,376` | `<24,000 B`, `<800 L` PASS |
+| `references/humanizer-patterns.md` | `2,943` | `20,350` | `240` | `3,914` | `5,069` | `<24,000 B`, `<800 L` PASS |
+| `references/conflict-resolution.md` | `3,039` | `21,801` | `217` | `4,042` | `5,414` | `<24,000 B`, `<800 L` PASS |
+| `references/mode-selection.md` | `1,642` | `11,299` | `135` | `2,184` | `2,825` | `<24,000 B`, `<800 L` PASS |
+| `references/source-traceability.md` *(AUDIT-ONLY)* | `4,236` | `23,438` | `248` | `5,634` | `5,854` | `<24,000 B`, `<800 L` PASS |
+| `examples/strict-ste.md` | `1,205` | `8,047` | `153` | `1,603` | `2,012` | `<24,000 B`, `<800 L` PASS |
+| `examples/natural-ste.md` | `1,234` | `7,990` | `116` | `1,641` | `1,998` | `<24,000 B`, `<800 L` PASS |
+| `examples/humanized-writing.md` | `1,280` | `8,555` | `197` | `1,702` | `2,130` | `<24,000 B`, `<800 L` PASS |
+| **Runtime Subtotal (8 files, excl. trace)** | **`13,850`** | **`96,374`** | — | **`18,420`** | — | Remote Agents `<2 MiB` PASS |
+| **Full Bundle Total (9 files)** | **`18,086`** | **`119,812`** | — | **`24,054`** | — | Remote Agents `<2 MiB` / `<100 files` PASS |
+
+*Note:* Measured directly on disk on `2026-12-26` (UTC). All 9 files stay strictly below Antigravity's `24,000 B` preload cap and `800`-line ceiling; `references/source-traceability.md` remains marked **AUDIT-ONLY** so agents do not load it on normal writing turns.
+
+### 0.3 Strict 4-Key Frontmatter Allowlist
+
+`SKILL.md` YAML frontmatter permits **only** `{name, description, license, metadata}` (quoted string values inside `metadata`):
+- `compatibility` is **excluded** (rejected by OpenAI Codex `quick_validate.py` and `blader/humanizer/scripts/validate-package.py`). This supersedes the pre-Arena mention of *"optional `compatibility`"* in §4.6 item 3 below.
+- `allowed-tools` is **excluded** (rejected by `validate-package.py`; unnecessary for a Markdown prose skill; adds permission risk in Claude Code `-p` mode).
+- Top-level `version` and client-only keys (`disable-model-invocation`, `disable-slash-command`, `argument-hint`, `context`) are **excluded**. Store version under `metadata.version: "1.0.0"`.
+
+### 0.4 Cumulative `humanized` Core Budget Note (`INT-03`)
+
+Upstream `humanizer/SKILL.md` measures `3,546` words, `21,689` chars, `21,711` bytes -> **`1.529 tok/w`** (`chars/4`) and **`6.122 B/w`**, which is ~15% denser than the optimistic `words × 1.33` estimator used in historical §4.3 below:
+
+- **Per-file limits PASS:** `SKILL.md` alone is `8,826 B` (`~1,575`–`2,206 tok`), well under Claude Code's `5,000`-token compaction re-attachment cap and Antigravity's `24,000 B` preload cap. `references/humanizer-patterns.md` alone is `20,350 B` (`< 24,000 B`).
+- **Cumulative `humanized` core (`SKILL.md` + `references/humanizer-patterns.md`):** On disk, these two files total **`4,127` words, `29,176` bytes, `~5,489` tok (`w×1.33`) / `~7,275` tok (`chars/4`)**.
+- **Design rule:** Never `@`-include or merge `references/humanizer-patterns.md` into `SKILL.md`. Keep it as a separate on-demand progressive-disclosure read; Claude Code's `5,000`-token compaction guarantee applies to `SKILL.md`, and Antigravity's `24,000 B` preload cap applies per file.
+
+### 0.5 Resolved `/interrogate` Findings (`INT-01` – `INT-10`)
+
+| ID | Original Issue | v1.0.0 Reconciliation |
+| --- | --- | --- |
+| `INT-01` | Pre-Arena §4.1 contradicted 6 of 8 canonical companion paths. | **Fixed:** Canonical 9-file layout in §0.2 matches Master Prompt verbatim. |
+| `INT-02` | `CLAUDE.md` used a prose link instead of `@AGENTS.md`. | **Fixed:** Replaced with `@AGENTS.md` import syntax (owned by `@claude-installer`). |
+| `INT-03` | `words×1.33` underestimated density by ~15%; cumulative `humanized` core exceeds `5,000 tok` / `24,000 B`. | **Documented:** See §0.4; per-file caps pass and `@`-includes are prohibited. |
+| `INT-04` | Historical §4.4 (pre-Arena `L261`) cited undefined `PRI-01`–`PRI-04`; `conflict-matrix.md` lacked `STE-*`/`HUM-*` IDs. | **Fixed:** `PRI-01`–`PRI-04` are **removed/replaced** by the verbatim **8-level priority hierarchy** (Levels 1–3 hard invariants remain active when paused, alongside `SEC-01`–`SEC-10`). `references/conflict-resolution.md` cross-references `34` `STE-*` and `42` `HUM-*` IDs (`0` `PRI-*`). |
+| `INT-05` | `Question:` leaked out of `strict`; `STE-32` (`L51`), quote carve-out in `CF-04`, informal carve-out in `CF-05`, `"file content"` in `CF-20`, `HUM-P10`, `SKILL.md` cap, and `CF-17`/`SEC-08` mismatch. | **Fixed:** All resolved in `.agents/skills/ste-humanizer/references/conflict-resolution.md` (`CF-01`–`CF-24`). `Question:` and `Observations` are strictly scoped to `strict` mode only. |
+| `INT-06` | `score_source()` silently ignored typo/unknown `ex_code` values. | **Fixed:** `.agents/skills/ste-humanizer/references/source-traceability.md` enforces closed `VALID_EX_CODES`, `VALID_STATUSES`, and `VALID_TIERS` allowlists raising `ValueError`. |
+| `INT-07` | Historical §4.4 (pre-Arena `L315–L318`) inline fallback sketch was **`67` words** (claimed `~120–150`) and unscoped `Question:`. | **Fixed:** The implemented `SKILL.md` **Inline Fallback Ruleset** is **`130` words**, includes trust boundary, 8-level hierarchy, protected exclusions, no-fabrication rule, and scopes `Question:` strictly to `strict` mode. |
+| `INT-08` | `AGENTS.md` cited `scripts/sync-platforms.sh` vs `.py`. | **Fixed:** `AGENTS.md` updated to `python3 scripts/sync-platforms.py`. |
+| `INT-09` | Minor line-range (`L11–L78` vs `77`), frontmatter `chars/4` (`+2 tok`), and 5-newline split discrepancies in historical §2.1. | **Noted:** Actual `asd-ste100-plugin/skills/asd-ste100/SKILL.md` ends at line `77`; frontmatter `chars/4` splits are `93`/`12`/`96` (vs `91`/`10`/`94`); `humanizer/SKILL.md` split sums omit 5 newline bytes (`21,706` vs `21,711`). |
+| `INT-10` | Illustrative schema rows in `research/licensing.md` mis-labeled `STE-01`/`HUM-W05` and cited `ste-rules.md`. | **Fixed:** Corrected in `.agents/skills/ste-humanizer/references/source-traceability.md` (`0` `ste-rules.md` references). |
+
+---
+
+## Historical Pre-Arena Design Record (Superseded Where Conflicting with §0)
+
+The sections below preserve the original pre-Arena analysis, upstream comparison, and security invariant definitions from `feat/research-and-architecture`. Refer to **§0** above for all final v1.0.0 file paths, byte/line counts, frontmatter allowlists, `PRI-*` replacements, fallback word counts, and cumulative budget calculations.
 
 ---
 
@@ -258,7 +342,7 @@ There are exactly **three writing modes**, plus one legacy compatibility **pause
 - **`strict` — Strict STE:** Procedures, runbooks, warnings, cautions, error messages, bug/observation reports, agent-to-agent instructions, technical compliance reports.
 - **`natural` — Natural STE (default):** Everyday chat, explanations, planning, status updates, Q&A, code review commentary.
 - **`humanized` — Humanized Writing:** Essays, emails, blog posts, articles, READMEs, marketing/product prose, social posts, personal/creative writing, AI-tell removal passes.
-- **`off` (paused, escape hatch only):** Disables style rewriting for compatibility with upstream `"asd off"` / `"stop asd-ste100"` / `"normal mode"` commands. Trust boundary and factual accuracy invariants (`SEC-01`–`SEC-10`, `PRI-01`–`PRI-04`) **remain active** even when paused.
+- **`off` (paused, escape hatch only):** Disables style rewriting for compatibility with upstream `"asd off"` / `"stop asd-ste100"` / `"normal mode"` commands. Trust boundary and factual accuracy invariants (`SEC-01`–`SEC-10`, Levels 1–3 of the 8-level priority hierarchy) **remain active** even when paused.
 
 ```mermaid
 stateDiagram-v2

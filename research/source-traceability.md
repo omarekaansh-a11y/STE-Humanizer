@@ -46,7 +46,7 @@ Even if reviewers reclassified our most sensitive adapted/mode-scoped rules as f
 | `humanizer` strict stress test | `HUM-W22` (outside-fact permission scored as `EX-CONFLICT`) | **98.36%** (60/61) | **98.15%** (159/162) | **PASS (`>= 90%`)** |
 
 > **Key Safety Disposition — `HUM-W22` (`humanizer/SKILL.md:73`):**  
-> In the primary matrix below, `HUM-W22` is explicitly classified as **`Adapted`** (`T1`), **not** silently preserved and **not** dropped from the denominator. Passage-level editing (merging, splitting, reordering) is retained, while upstream v4.0.0's permission to inject unstated outside facts is **tightened by Priority 1–2 / `CF-17` / `architecture.md` `SEC-08`**: do not invent unstated facts, internal metrics, or personal experience by default. (Note: `architecture.md:417` defines `SEC-08` as *"No fabricated details"*, distinct from `asd-ste100-inventory.md:145`'s `SEC-08` concerning `COPILOT_PLUGIN_DATA`.)
+> In the primary matrix below, `HUM-W22` is explicitly classified as **`Adapted`** (`T1`), **not** silently preserved and **not** dropped from the denominator. Passage-level editing (merging, splitting, reordering) is retained, while upstream v4.0.0's permission to inject unstated outside facts is **tightened by Priority 1–2 / `CF-17` / `architecture.md` `SEC-08`**: do not invent unstated facts, internal metrics, or personal experience by default. (Note: `architecture.md:501` defines `SEC-08` as *"No fabricated details"*, distinct from `asd-ste100-inventory.md:145`'s `SEC-08` concerning `COPILOT_PLUGIN_DATA`.)
 
 ---
 
