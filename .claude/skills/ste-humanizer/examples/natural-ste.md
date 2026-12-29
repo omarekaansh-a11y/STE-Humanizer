@@ -38,7 +38,7 @@ Clients periodically get `401 Unauthorized` responses because access tokens expi
 
 We migrated 3 of the 5 regional search clusters yesterday, and they're running cleanly.
 
-The remaining 2 clusters are paused while the DBA team raises the replica memory limits. We expect that work to finish by Thursday, after which we'll run the final two migrations.
+The remaining 2 clusters haven't started yet while we wait on the DBA team to raise the replica memory limits. We expect that work to finish by Thursday, after which we'll run the final two migrations.
 
 ### Why it changed
 
@@ -85,7 +85,7 @@ Before we start implementation, we need to agree on whether we prefer lower down
 
 The Docker build re-runs `npm ci` on every change because `COPY . .` runs before `COPY package*.json ./`, which breaks the layer cache whenever any file changes.
 
-Swap those two lines so `COPY package*.json ./` runs first, and Docker will cache the install step.
+Move `COPY package*.json ./` and `RUN npm ci` before `COPY . .`, and Docker will cache the install step.
 
 Should I update the `Dockerfile` now, or are you testing another change in that layer?
 

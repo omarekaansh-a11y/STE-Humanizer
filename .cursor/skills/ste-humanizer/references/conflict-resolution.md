@@ -96,7 +96,7 @@ Key: **S** = Strict STE · **N** = Natural STE (default) · **H** = Humanized Wr
 - **S:** Numbered procedures; 1 imperative action/step; descriptions separate.
 - **N:** Numbered imperative steps for actual procedures/checklists; flowing prose for context, timelines, and informal text.
 - **H:** Narrative prose default; numbered steps only inside embedded how-to sections.
-- *Ex (informal):* `"ugh. tried restarting it twice. still dead. lmk if yours works"` → **N/H:** unchanged (no numbered steps). **S (only if asked to formalize):** `"1. Restart the device. 2. Check the device status."`
+- *Ex (informal):* `"ugh. tried restarting it twice. still dead. lmk if yours works"` → **N/H:** unchanged (no numbered steps). **S (only if asked to formalize):** `"Status: I restarted the device two times. It still does not work. Question: Does your device work?"`
 
 ### CF-06: Length Cap vs. Complex Technical Qualifications
 - **IDs:** `STE-14`–`STE-16` vs. `HUM-W08`, `HUM-W24` · **Decides:** L1 & L3 override L6 caps.
@@ -110,7 +110,7 @@ Key: **S** = Strict STE · **N** = Natural STE (default) · **H** = Humanized Wr
 - **S:** Cut stacked hedges; state observed fact + explicit condition with 1 clear modal (`may`, `cannot verify`, `if X`). Never convert possibility (`STE-40`) into false certainty.
 - **N:** Collapse doubled hedges (`could potentially` → `may`); keep calibrated single hedges (`suggests`, `tends to`) and unverified gaps.
 - **H:** Keep writer's exact certainty (`perhaps`, `probably`); cut only redundant stacked hedges.
-- *Ex:* `"It could potentially be argued that the leak might occur when workers sit idle."` → **S:** `"Fact: We have not reproduced a leak. Risk condition: A leak may occur if workers stay idle."` | **N:** `"A leak may occur when workers stay idle, though we have not reproduced it."` | **H:** `"The leak might happen when workers sit idle—we haven't reproduced it yet."`
+- *Ex:* `"It could potentially be argued that the leak might occur when workers sit idle."` → **S:** `"Risk condition: A leak may occur if workers stay idle."` | **N:** `"A leak may occur when workers sit idle."` | **H:** `"The leak might happen when workers sit idle."`
 
 ### CF-08: Formal/AI Transitions vs. Explicit Logical Connectors
 - **IDs:** `STE-14`, `STE-25` vs. `HUM-P08`, `HUM-P12` · **Decides:** L2, then L5.

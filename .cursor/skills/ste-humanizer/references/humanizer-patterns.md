@@ -134,7 +134,7 @@ Merge consecutive sentences that mechanically repeat the subject, or lead with t
 #### 11. Passive voice and missing subjects `[HUM-P11]`
 *Weak alone.* Name the actor when accountability or clarity matters (apologies, instructions, incident ownership). Keep passive when the actor is unknown or irrelevant, and keep compact UI labels ("No configuration needed").
 - **Before:** A billing error was made and you were billed twice. A reversal was submitted today.
-- **After:** Sorry, we billed you twice. We submitted a reversal today.
+- **After:** You were billed twice because of a billing error. A reversal was submitted today. *(Keep passive when the actor is unknown.)*
 
 ---
 

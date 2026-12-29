@@ -82,7 +82,7 @@ WARNING: Step 3 deletes all rows in the staging database permanently. Confirm th
    - `Cause:` The footer template uses a hard-coded year.
    - `Action:` Replace the hard-coded year with the current year value.
 3. Queue job loss risk (conditional)
-   - `Result:` Queue jobs drop if both preconditions occur: a region goes offline and Redis reaches full memory.
+   - `Result:` Queue jobs may drop if both preconditions occur: a region goes offline and Redis reaches full memory.
    - `Severity:` medium
    - `Action:` Add a Redis memory alert before capacity is full.
 4. Retry helper cleanup

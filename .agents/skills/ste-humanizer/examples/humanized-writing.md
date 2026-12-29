@@ -15,9 +15,9 @@ Worked examples for [humanizer-patterns.md](../references/humanizer-patterns.md)
 > Your presence at my first exhibition meant a great deal to me, particularly given your aversion to galleries.
 
 **Rewrite**
-> Thanks for coming to my first show, especially since I know you hate galleries.
+> Thanks for coming to my first show. It meant a lot, especially since you aren't a fan of galleries.
 
-*Why:* Adopts the sample's short, direct openings and plain vocabulary (`coming`, `show`, `hate`) while keeping the draft's exact facts (first show, visitor dislikes galleries). Nothing about driving or Friday traffic leaks from the sample.
+*Why:* Adopts the sample's short, direct openings and plain vocabulary (`coming`, `show`) while preserving the draft's sentiment (`meant a great deal` → `meant a lot`, `aversion` → `aren't a fan`). Nothing about driving or Friday traffic leaks from the sample.
 
 ### 1b. Lowercase clipped voice `[HUM-W11]` `[HUM-W12]`
 
@@ -192,6 +192,6 @@ cache-cli clear --prefix assets/ --dry-run
 *Why rejected:* None of `42%`, `99.99% uptime`, or `three regions` appear in the draft or supplied sources. Sounding concrete never justifies fabrication.
 
 **Accepted (`STE Humanizer` — simplify honestly, or ask)**
-> Teams rely on our sync engine to keep distributed data reliable.
+> Reliability matters for distributed teams using our sync engine.
 >
 > *Optional interactive follow-up:* Ask which adoption figure or reliability metric the writer wants to include (in `Strict STE`, prefix the question with `Question:`).

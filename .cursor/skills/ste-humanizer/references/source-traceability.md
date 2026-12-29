@@ -227,24 +227,25 @@ def score_source(rows):
 
 def parse_matrix(path=".agents/skills/ste-humanizer/references/source-traceability.md"):
     rows = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
-        if line.startswith("| `STE-") or line.startswith("| `HUM-"):
-            c = [x.strip() for x in re.split(r"(?<!\\)\|", line)[1:-1]]
-            assert len(c) == 8, f"Expected 8 cols, got {len(c)}: {line[:60]}"
-            rows.append({
-                "id": c[0].strip("`"), "source": "asd-ste100-plugin" if c[1] == "ste" else "humanizer",
-                "status": c[4], "ex_code": c[5].strip("`"), "tier": c[6].strip("`"), "note": c[7],
-            })
+    for ln in Path(path).read_text(encoding="utf-8").splitlines():
+        if ln.startswith(("| `STE-", "| `HUM-")):
+            c = [x.strip() for x in re.split(r"(?<!\\)\|", ln)[1:-1]]
+            if len(c) != 8: raise SystemExit(f"bad cols: {ln[:50]}")
+            r = {"id": c[0].strip("`"), "source": "asd-ste100-plugin" if c[1]=="ste" else "humanizer",
+                 "dest": c[3], "status": c[4], "ex_code": c[5].strip("`"), "tier": c[6].strip("`"), "note": c[7]}
+            if r["status"] in COVERED and r["dest"] in ("", "-"): raise SystemExit(f"no dest: {r['id']}")
+            rows.append(r)
     return rows
 
 if __name__ == "__main__":
     rows = parse_matrix()
-    ste_ids = {r["id"] for r in rows if r["source"] == "asd-ste100-plugin"}
-    hum_ids = {r["id"] for r in rows if r["source"] == "humanizer"}
-    assert ste_ids == {f"STE-{i:02d}" for i in range(1, 71)}
-    assert hum_ids == ({f"HUM-P{i:02d}" for i in range(1, 27)} | {f"HUM-W{i:02d}" for i in range(1, 48)})
+    ids = [r["id"] for r in rows]
+    if len(ids) != len(set(ids)): raise SystemExit("dup IDs")
+    if {r["id"] for r in rows if r["source"]=="asd-ste100-plugin"} != {f"STE-{i:02d}" for i in range(1,71)}:
+        raise SystemExit("STE mismatch")
+    if {r["id"] for r in rows if r["source"]=="humanizer"} != ({f"HUM-P{i:02d}" for i in range(1,27)}|{f"HUM-W{i:02d}" for i in range(1,48)}):
+        raise SystemExit("HUM mismatch")
     for src in ("asd-ste100-plugin", "humanizer"):
-        res = score_source([r for r in rows if r["source"] == src])
-        print(f"{src}: {res}")
-        assert res["passed"], f"{src} failed >=90% gate"
+        res = score_source([r for r in rows if r["source"]==src]); print(f"{src}: {res}")
+        if not res["passed"]: raise SystemExit(f"{src} <90%")
 ```
