@@ -26,6 +26,8 @@
 
 **Key `INT-10` / `CF-17` notes:** `STE-01` is YAML frontmatter `name` (`EX-META`, `OOS`), not Rule 1. `HUM-W05` is untrusted-input/prompt-injection defense (`Preserved`, `T1`), not outside facts. `HUM-W22` is Step 2 passage editing with v4.0.0's outside-fact permission tightened by Priority L1–L2 / `CF-17` / `SEC-08` (no unstated facts invented; `Question:` prefix scoped strictly to Strict STE / agent-to-user blockers, never injected into rewritten prose).
 
+**`SEC-*` legend:** `SEC-08` = `research/architecture.md` invariant; `STE-SEC-*` = `research/asd-ste100-inventory.md` upstream finding.
+
 **Dest legend:** `S`=`SKILL.md`, `A`=`references/asd-ste100.md`, `H`=`references/humanizer-patterns.md`, `C`=`references/conflict-resolution.md`, `M`=`references/mode-selection.md`, `ES`=`examples/strict-ste.md`, `EH`=`examples/humanized-writing.md`, `N`=`THIRD-PARTY-NOTICES.md`, `U`=`UPSTREAM.md`, `L`=`LICENSE`, `scr`=`scripts/*` (concept), `inst`=`installation/*` (concept), `-`=excluded.
 
 ## 2. Complete 143-Item Matrix (`STE-01`–`70`, `HUM-P01`–`26`, `HUM-W01`–`47`)
@@ -33,11 +35,11 @@
 | ID | Src | Item | Dest | Status | ExCode | Tier | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `STE-01` | ste | YAML frontmatter `name` | - | Excluded | `EX-META` | `OOS` | Replaced by `name: ste-humanizer` |
-| `STE-02` | ste | YAML frontmatter `description` (triggers) | S,M | Adapted | `-` | `T2` | Scoped triggers (`SEC-01`, `CF-20`) |
+| `STE-02` | ste | YAML frontmatter `description` (triggers) | S,M | Adapted | `-` | `T2` | Scoped triggers (`STE-SEC-01`, `CF-20`) |
 | `STE-03` | ste | YAML frontmatter trigger exclusions | S,A | Combined | `-` | `T1` | Merged w/ `STE-08`,`HUM-W31` |
 | `STE-04` | ste | Heading & ASD-STE100 background | A | Adapted | `-` | `T3` | Active framing + TM notice |
 | `STE-05` | ste | Supervisor persona premise | A | Adapted | `-` | `T2` | Strict STE/ops only (`CF-16`) |
-| `STE-06` | ste | Default-on activation posture | - | Excluded | `EX-POLICY` | `T2` | No default-on (`SEC-01`,`CF-20`) |
+| `STE-06` | ste | Default-on activation posture | - | Excluded | `EX-POLICY` | `T2` | No default-on (`STE-SEC-01`,`CF-20`) |
 | `STE-07` | ste | Scope - prose to user | S,M | Adapted | `-` | `T2` | Active mode only (`CF-20`) |
 | `STE-08` | ste | Scope exclusions (incl. quoted output) | S,A | Combined | `-` | `T1` | Merged w/ `STE-03`,`HUM-W07`,`W31` |
 | `STE-09` | ste | Runtime switchability | M | Adapted | `-` | `T2` | 4-state mode switch |
@@ -76,8 +78,8 @@
 | `STE-42` | ste | Illustrative-example disclaimer | ES | Adapted | `-` | `T3` | Illustrative-only disclaimer |
 | `STE-43` | ste | Single-source rule loader & frontmatter stripper | - | Excluded | `EX-PLATFORM` | `OOS` | Node hook helper |
 | `STE-44` | ste | Hook JSON envelope adapter | - | Excluded | `EX-PLATFORM` | `OOS` | Copilot JSON envelope |
-| `STE-45` | ste | Persistent off-state flag file | - | Excluded | `EX-PLATFORM` | `OOS` | HOME flag file (`SEC-05`) |
-| `STE-46` | ste | `SessionStart` hook script | - | Excluded | `EX-PLATFORM` | `OOS` | SessionStart hook (`SEC-01`) |
+| `STE-45` | ste | Persistent off-state flag file | - | Excluded | `EX-PLATFORM` | `OOS` | HOME flag file (`STE-SEC-05`) |
+| `STE-46` | ste | `SessionStart` hook script | - | Excluded | `EX-PLATFORM` | `OOS` | SessionStart hook (`STE-SEC-01`) |
 | `STE-47` | ste | `UserPromptSubmit` toggle hook | - | Excluded | `EX-PLATFORM` | `OOS` | UserPromptSubmit hook |
 | `STE-48` | ste | Claude Code & Codex hook config | - | Excluded | `EX-PLATFORM` | `OOS` | Claude/Codex hook JSON |
 | `STE-49` | ste | Copilot CLI hook config | - | Excluded | `EX-PLATFORM` | `OOS` | Copilot CLI hook JSON |
@@ -85,13 +87,13 @@
 | `STE-51` | ste | Static-copy sync generator | scr | Excluded | `EX-PLATFORM` | `OOS` | JS sync; concept in `scr` |
 | `STE-52` | ste | Kiro steering frontmatter | - | Excluded | `EX-PLATFORM` | `OOS` | Kiro out-of-scope |
 | `STE-53` | ste | CLI installer target map | inst | Excluded | `EX-PLATFORM` | `OOS` | npm CLI out-of-scope |
-| `STE-54` | ste | Marker-block append/remove for shared files | - | Excluded | `EX-PLATFORM` | `OOS` | Marker helper (`SEC-06`) |
+| `STE-54` | ste | Marker-block append/remove for shared files | - | Excluded | `EX-PLATFORM` | `OOS` | Marker helper (`STE-SEC-06`) |
 | `STE-55` | ste | `--global` flag restriction | - | Excluded | `EX-PLATFORM` | `OOS` | Kiro `--global` flag |
 | `STE-56` | ste | CLI `on`/`off`/`status` commands | - | Excluded | `EX-PLATFORM` | `OOS` | Tied to `STE-45` flag file |
 | `STE-57` | ste | Automated drift & unit test suite | scr | Excluded | `EX-META` | `OOS` | JS tests; replaced by `validate.sh` |
 | `STE-58` | ste | Node.js runtime prerequisite | - | Excluded | `EX-PLATFORM` | `OOS` | Markdown skill; no Node req |
 | `STE-59` | ste | Claude Code plugin & marketplace manifests | inst | Excluded | `EX-PLATFORM` | `OOS` | Hook plugin; v1 uses dir skill |
-| `STE-60` | ste | OpenAI Codex plugin & marketplace manifests | inst | Excluded | `EX-PLATFORM` | `OOS` | Unpinned `ref: main` (`SEC-04`) |
+| `STE-60` | ste | OpenAI Codex plugin & marketplace manifests | inst | Excluded | `EX-PLATFORM` | `OOS` | Unpinned `ref: main` (`STE-SEC-04`) |
 | `STE-61` | ste | GitHub Copilot CLI plugin & marketplace manifests | - | Excluded | `EX-PLATFORM` | `OOS` | Copilot CLI out-of-scope |
 | `STE-62` | ste | Gemini / Antigravity CLI extension manifest | inst | Excluded | `EX-PLATFORM` | `OOS` | Context file, not skill |
 | `STE-63` | ste | npm package manifest | - | Excluded | `EX-META` | `OOS` | No npm package |

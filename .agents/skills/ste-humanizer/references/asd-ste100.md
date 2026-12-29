@@ -19,7 +19,7 @@ Both modes start from these 11 adapted rules from `JarrodAI/asd-ste100-plugin`, 
 4. **Key result first (`[STE-19]`):** Put the key result or main point in the first line. Do not bury it under polite openings. *(Agent-supervision extension, not an official aircraft-manual rule.)*
 5. **One action per numbered step (`[STE-20]`, `[STE-21]`):** Write one distinct action in each procedure step. Split compound steps (`Do X and Y`) into separate steps. Use numbered lists for sequential procedures.
 6. **Warning before step (`[STE-22]`):** Place any warning immediately before the step it applies to, never after.
-7. **One term per object, no synonyms (`[STE-23]`):** Use one consistent term for each object or concept. Do not swap synonyms for stylistic variety.
+7. **One term per object, no synonyms (`[STE-23]`):** Use one consistent term for each object or concept. Do not swap synonyms for stylistic variety. When the source uses several aliases for the same object (for example, "edge gateway", "router box", and "proxy process"), pick one term and reuse it everywhere.
 8. **One meaning and one part of speech (`[STE-24]`):** Use each word in a single meaning and a single part of speech throughout a text (for example, do not use `close` as both a verb and an adjective). Because no official dictionary is bundled, enforce this manually by consistency.
 9. **Simple words, articles, and no contractions (`[STE-25]`, `[STE-26]`, `[STE-27]`):** Prefer plain, familiar words while keeping exact technical terms. Keep explicit articles (`the`, `a`) to prevent telegraphic ambiguity. Avoid contractions (`do not`, `cannot`, `it is`).
 10. **Paragraph limit (`[STE-28]`):** Limit each paragraph to one topic and at most six sentences.
